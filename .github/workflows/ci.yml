@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install lint tools (versions and hashes pinned in ci/requirements.txt)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet --require-hashes -r ci/requirements.txt
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+
+      - name: yamllint
+        run: yamllint --strict .
+
+      - name: shellcheck
+        run: shellcheck host/*.sh ci/*.sh
+
+      - name: actionlint
+        run: actionlint
+
+      - name: zizmor (GitHub Actions security)
+        run: zizmor --persona regular .github/workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Host configurations (hosts/*/stacks.json)
+        run: |
+          for f in hosts/*/stacks.json; do
+            bash host/stack-sync.sh validate "$f" .
+          done
+
+      - name: Every VM has a host configuration, and nothing else does
+        run: |
+          vms=$(sed -n 's/^    \([a-z0-9-]*\) = {$/\1/p' terraform/main.tf | sort | tr '\n' ' ')
+          dirs=$(find hosts -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tr '\n' ' ')
+          if [ "$vms" != "$dirs" ]; then
+            echo "::error::VMs in terraform/main.tf ($vms) differ from directories in hosts/ ($dirs)"
+            exit 1
+          fi
+          echo "VMs: $vms"

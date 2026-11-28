@@ -1,0 +1,21 @@
+{
+  "stacks": [
+    {
+      "name": "ingress",
+      "repo": "https://github.com/PatrickH298/traefik-crowdsec",
+      "ref": "main",
+      "wait_timeout": 600,
+      "dotenv": "hosts/ip-valet/ingress.env",
+      "files": [
+        { "path": "compose.override.yaml", "copy": "stack:ip-valet:ingress/compose.override.yaml" },
+        { "path": "secrets/cf_dns_api_token", "link": "/srv/secrets/ingress/cf_dns_api_token" }
+      ]
+    },
+    {
+      "name": "ip-valet",
+      "repo": "https://github.com/PatrickH298/ipvalet-personal-deployment",
+      "ref": "main",
+      "wait_timeout": 600
+    }
+  ]
+}

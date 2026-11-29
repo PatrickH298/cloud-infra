@@ -56,8 +56,9 @@ the only secrets on a VM are files on its data disk, put there once by hand
 | DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) |
 | Reboot window (America/New_York) | 04:30 | 05:00 |
 
-`auth` and `bytebandit` still point at the old servers: Terraform creates
-them only at the [cutover](#cutover). Everything is in `terraform/main.tf`.
+`bytebandit` still points at the old server: Terraform creates its records
+only at its [cutover](#cutover). `auth` is cut over. Everything is in
+`terraform/main.tf`.
 
 ## How a VM works
 
@@ -265,11 +266,14 @@ after each change (Traefik reads CA files when its TLS configuration loads).
 
 ## Cutover
 
-`auth.holderhub.net` and `bytebandit.holderhub.net` point at the old servers
-until `dns_cutover = true` in `terraform/main.tf`. Before that pull request:
+A name marked `cutover = true` in `terraform/main.tf` keeps pointing at its
+old server until it is listed in `dns_cutover` there. `auth` is cut over;
+`bytebandit` is not yet. Each name moves on its own. Before the pull request
+that adds a name:
 
-1. Both VMs built and healthy, authentik imported (authentik-server README,
-   *Importing an existing authentik*), ip-valet's secrets in place.
+1. Its VM built and healthy: for `auth`, authentik imported
+   (authentik-server README, *Importing an existing authentik*); for
+   `bytebandit`, ip-valet's secrets in place.
 2. Tested without DNS, from your machine (the wildcard certificate works
    before DNS moves):
 
@@ -279,12 +283,11 @@ until `dns_cutover = true` in `terraform/main.tf`. Before that pull request:
 
 Then, with downtime from step 2 to the end of the apply:
 
-1. Open the pull request setting `dns_cutover = true`. Its plan fails while
-   the old `auth` and `bytebandit` records exist: Cloudflare would serve the
-   old and new addresses side by side.
-2. Delete those A and AAAA records in Cloudflare. The sites are down from
-   here.
-3. Re-run the pull request's `plan` job: it now creates the four records.
+1. Open the pull request adding the name to `dns_cutover`. Its plan fails
+   while the old A and AAAA records for that name exist: Cloudflare would
+   serve the old and new addresses side by side.
+2. Delete those records in Cloudflare. The site is down from here.
+3. Re-run the pull request's `plan` job: it now creates the two records.
    Merge; the apply creates them within a minute or two.
 4. Stop the old servers once the new ones are confirmed, and keep their data
    until you are satisfied.

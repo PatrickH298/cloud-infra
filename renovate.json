@@ -1,0 +1,42 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Nothing merges itself: merging to main applies Terraform, and a changed host script rebuilds the VMs. Every update waits for review.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "labels": ["dependencies"],
+  "pip_requirements": {
+    "enabled": false
+  },
+  "pip-compile": {
+    "managerFilePatterns": ["/^ci/requirements\\.txt$/"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on monday"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Terraform version setup-terraform installs in the workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["terraform_version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "hashicorp/terraform",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "CI-only tooling cannot affect the VMs: one grouped pull request",
+      "matchManagers": ["github-actions", "pip-compile"],
+      "groupName": "CI tooling"
+    },
+    {
+      "description": "Terraform and its providers together",
+      "matchManagers": ["terraform", "custom.regex"],
+      "groupName": "Terraform"
+    }
+  ]
+}

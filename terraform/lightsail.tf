@@ -1,0 +1,93 @@
+# Per VM: the instance, its data disk at /srv, a static IPv4 address and the
+# Lightsail firewall.
+#
+# Rebuilding a VM (a changed host script, blueprint or bundle): Terraform
+# detaches the disk (the provider stops the instance first, so it shuts down
+# cleanly), destroys the instance, creates the new one and attaches the disk
+# again; host-bootstrap waits for it and the stacks come back with their
+# state. The static IPv4 address stays; the IPv6 address changes and the AAAA
+# records follow in the same apply.
+
+resource "aws_lightsail_disk" "data" {
+  for_each = local.vms
+
+  name              = "${each.key}-data"
+  size_in_gb        = each.value.disk_size_gb
+  availability_zone = local.availability_zone
+
+  # All state lives here: databases, Docker volumes (certificates, CrowdSec),
+  # secrets. Removing a VM from local.vms fails the plan instead of deleting
+  # its disk; to really delete one, remove this first, in its own change.
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_lightsail_instance" "vm" {
+  for_each = local.vms
+
+  name              = each.key
+  availability_zone = local.availability_zone
+  blueprint_id      = local.blueprint_id
+  bundle_id         = each.value.bundle_id
+  ip_address_type   = "dualstack"
+  user_data         = local.user_data[each.key]
+  # No key_pair_name: Lightsail's default key is installed at launch, and
+  # host-bootstrap stops sshd from reading it (keys come from
+  # ssh/authorized_keys only).
+
+  lifecycle {
+    precondition {
+      condition     = length(local.admin_keys) > 0
+      error_message = "ssh/authorized_keys has no key. Add yours first: the VMs accept no other login."
+    }
+    precondition {
+      # EC2's limit; Lightsail documents none. Shrink the host scripts
+      # rather than finding out at apply time.
+      condition     = length(local.user_data[each.key]) <= 16384
+      error_message = "user_data for ${each.key} is ${length(local.user_data[each.key])} bytes, over 16 KiB."
+    }
+  }
+}
+
+resource "aws_lightsail_disk_attachment" "data" {
+  for_each = local.vms
+
+  disk_name     = aws_lightsail_disk.data[each.key].name
+  instance_name = aws_lightsail_instance.vm[each.key].name
+  # Lightsail's name for the attachment point; inside the VM the disk is
+  # found by its filesystem label, not by device name.
+  disk_path = "/dev/xvdf"
+}
+
+resource "aws_lightsail_static_ip" "vm" {
+  for_each = local.vms
+
+  name = "${each.key}-ipv4"
+}
+
+resource "aws_lightsail_static_ip_attachment" "vm" {
+  for_each = local.vms
+
+  static_ip_name = aws_lightsail_static_ip.vm[each.key].name
+  instance_name  = aws_lightsail_instance.vm[each.key].name
+}
+
+# The whole firewall: Lightsail closes every port not listed. SSH is open to
+# everyone, keys only (host-bootstrap); 80 and 443 go to Traefik.
+resource "aws_lightsail_instance_public_ports" "vm" {
+  for_each = local.vms
+
+  instance_name = aws_lightsail_instance.vm[each.key].name
+
+  dynamic "port_info" {
+    for_each = [22, 80, 443]
+    content {
+      protocol   = "tcp"
+      from_port  = port_info.value
+      to_port    = port_info.value
+      cidrs      = ["0.0.0.0/0"]
+      ipv6_cidrs = ["::/0"]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# SSH public keys for the "admin" user on every VM, one per line, in
+# authorized_keys format (options before the key are allowed).
+#
+# Each VM installs this file from main every 10 minutes (ssh-keys-sync), so
+# adding or removing a key is a pull request and takes effect within minutes,
+# without rebuilding anything. A version with no keys, or with a line that is
+# not a valid key, is refused and the VM keeps its current keys.
+#
+# Public keys are not secret, but each one opens a root shell on both VMs:
+# list only keys whose private halves stay on your own devices.
+#
+# Terraform refuses to plan while this file has no key.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMnZ0D13yGZgh0Fkr8bZcXEMIAEh5cFm9LzEGxsNit3J
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDmjgKYUE4Hx317u7u9C06ifFut9e2WRHF8zKQvdwR8p

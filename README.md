@@ -56,9 +56,8 @@ the only secrets on a VM are files on its data disk, put there once by hand
 | DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) |
 | Reboot window (America/New_York) | 04:30 | 05:00 |
 
-`bytebandit` still points at the old server: Terraform creates its records
-only at its [cutover](#cutover). `auth` is cut over. Everything is in
-`terraform/main.tf`.
+`auth` and `bytebandit` are [cut over](#cutover) from the old servers.
+Everything is in `terraform/main.tf`.
 
 ## How a VM works
 
@@ -267,9 +266,9 @@ after each change (Traefik reads CA files when its TLS configuration loads).
 ## Cutover
 
 A name marked `cutover = true` in `terraform/main.tf` keeps pointing at its
-old server until it is listed in `dns_cutover` there. `auth` is cut over;
-`bytebandit` is not yet. Each name moves on its own. Before the pull request
-that adds a name:
+old server until it is listed in `dns_cutover` there. `auth` and
+`bytebandit` are cut over. Each name moves on its own. Before the pull
+request that adds a name:
 
 1. Its VM built and healthy: for `auth`, authentik imported
    (authentik-server README, *Importing an existing authentik*); for

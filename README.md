@@ -297,7 +297,7 @@ On a VM, as `admin`:
 | --- | --- |
 | `sudo stack-sync status` | Each stack's fetched and deployed commit, and the last result |
 | `sudo stack-sync run` | Deploy now instead of within 3 minutes (`--force` redeploys every stack) |
-| `sudo stack-sync pause <reason>` / `resume` | Stop deploying, for example during a restore. Survives reboots; running containers are not touched. Use this wherever the application READMEs stop doco-cd |
+| `sudo stack-sync pause <reason>` / `resume` | Stop deploying, for example during a restore. Survives reboots; running containers are not touched. The application READMEs' import and restore procedures use it |
 | `journalctl -u stack-sync.service` | What stack-sync did, and compose's output |
 | `journalctl -u ssh-keys-sync.service` | Key changes, with fingerprints |
 | `journalctl -u apt-daily-upgrade` and `/var/log/unattended-upgrades/` | What was upgraded, and when |

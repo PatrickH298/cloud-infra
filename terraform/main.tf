@@ -17,7 +17,7 @@ locals {
   # are created only once their name is listed here (README.md, "Cutover").
   # The plan refuses to create a record while a record for the same name and
   # type exists outside Terraform.
-  dns_cutover = ["auth"]
+  dns_cutover = ["auth", "bytebandit"]
 
   vms = {
     authentik = {

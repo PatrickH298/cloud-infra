@@ -21,6 +21,8 @@ locals {
 
   vms = {
     authentik = {
+      # Bump to rebuild this VM from scratch (README.md, "Rebuilding a VM").
+      generation = 1
       # 2 vCPU, 4 GB RAM, 80 GB system disk, $24/month. The plan workflow
       # checks the ID. Changing it replaces the VM.
       bundle_id = "medium_3_0"
@@ -36,6 +38,7 @@ locals {
     }
 
     ip-valet = {
+      generation = 1
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month.
       bundle_id    = "small_3_0"
       disk_size_gb = 16

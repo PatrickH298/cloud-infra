@@ -25,13 +25,14 @@ locals {
   # /etc/host/host.conf, sourced by the scripts.
   host_conf = {
     for name, vm in local.vms : name => {
-      HOST_ROLE   = name
-      HOST_NAME   = name
-      TIMEZONE    = local.timezone
-      REBOOT_TIME = vm.reboot_time
-      CONFIG_REPO = "https://github.com/${local.repository}"
-      CONFIG_REF  = "main"
-      KEYS_URL    = "https://raw.githubusercontent.com/${local.repository}/main/ssh/authorized_keys"
+      HOST_ROLE       = name
+      HOST_NAME       = name
+      HOST_GENERATION = tostring(vm.generation)
+      TIMEZONE        = local.timezone
+      REBOOT_TIME     = vm.reboot_time
+      CONFIG_REPO     = "https://github.com/${local.repository}"
+      CONFIG_REF      = "main"
+      KEYS_URL        = "https://raw.githubusercontent.com/${local.repository}/main/ssh/authorized_keys"
     }
   }
 

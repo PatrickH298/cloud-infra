@@ -110,7 +110,7 @@ blank_candidates() {
 find_data_disk() {
   local deadline=$((SECONDS + 1800)) dev candidates
   while ((SECONDS < deadline)); do
-    udevadm settle || true
+    udevadm settle 2>/dev/null || true
     dev=$(blkid -L "$DATA_LABEL" 2>/dev/null || true)
     if [[ -n $dev ]]; then
       echo "$dev"
@@ -120,7 +120,7 @@ find_data_disk() {
     if ((${#candidates[@]} == 1)); then
       log "formatting blank disk ${candidates[0]} as ext4, label $DATA_LABEL"
       mkfs.ext4 -q -m 1 -L "$DATA_LABEL" "${candidates[0]}" >&2
-      udevadm settle || true
+      udevadm settle 2>/dev/null || true
       echo "${candidates[0]}"
       return 0
     elif ((${#candidates[@]} > 1)); then
@@ -172,18 +172,25 @@ setup_data_disk() {
 # --- 2. hostname, time zone, swap -------------------------------------------------
 
 setup_system() {
-  # cloud-init would otherwise reset the hostname from metadata on every boot.
+  # cloud-init would otherwise reset the hostname from metadata on every boot,
+  # and rewrite /etc/hosts with that name (sudo then cannot resolve ours).
   write_file /etc/cloud/cloud.cfg.d/99-host.cfg 0644 <<'EOF' || true
-# host-bootstrap: keep the hostname set below.
+# host-bootstrap: keep the hostname and /etc/hosts set below.
 preserve_hostname: true
+manage_etc_hosts: false
 EOF
   if [[ $(hostnamectl --static 2>/dev/null || hostname) != "$HOST_NAME" ]]; then
-    hostnamectl set-hostname "$HOST_NAME"
-    log "hostname set to $HOST_NAME"
+    if hostnamectl set-hostname "$HOST_NAME"; then
+      log "hostname set to $HOST_NAME"
+    else
+      log "WARNING: could not set the hostname to $HOST_NAME"
+    fi
   fi
   if ! grep -qE "^127\.0\.1\.1[[:space:]]+$HOST_NAME\$" /etc/hosts; then
-    sed -i '/^127\.0\.1\.1[[:space:]]/d' /etc/hosts
-    printf '127.0.1.1 %s\n' "$HOST_NAME" >>/etc/hosts
+    # Rewritten in place, not replaced: /etc/hosts may be a mount.
+    { grep -vE '^127\.0\.1\.1[[:space:]]' /etc/hosts || true; printf '127.0.1.1 %s\n' "$HOST_NAME"; } >/etc/hosts.host-bootstrap
+    cat /etc/hosts.host-bootstrap >/etc/hosts
+    rm -f /etc/hosts.host-bootstrap
   fi
 
   # Local time: the apt and reboot windows below are wall-clock times here.
@@ -193,15 +200,21 @@ EOF
   fi
 
   # A little swap on the system disk, so a memory spike (an upgrade, a
-  # migration) slows the VM down instead of OOM-killing Postgres.
+  # migration) slows the VM down instead of OOM-killing Postgres. Useful, not
+  # essential: a failure here only warns.
   if [[ ! -f /swapfile ]]; then
-    fallocate -l 2G /swapfile
-    chmod 0600 /swapfile
-    mkswap -q /swapfile
-    log "created /swapfile (2 GiB)"
+    if fallocate -l 2G /swapfile && chmod 0600 /swapfile && mkswap -q /swapfile; then
+      log "created /swapfile (2 GiB)"
+    else
+      rm -f /swapfile
+      log "WARNING: could not create /swapfile; continuing without swap"
+    fi
   fi
-  grep -q '^/swapfile ' /etc/fstab || printf '/swapfile none swap sw 0 0\n' >>/etc/fstab
-  swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+  if [[ -f /swapfile ]]; then
+    grep -q '^/swapfile ' /etc/fstab || printf '/swapfile none swap sw 0 0\n' >>/etc/fstab
+    swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile \
+      || log "WARNING: could not enable /swapfile"
+  fi
   write_file /etc/sysctl.d/60-swappiness.conf 0644 <<'EOF' && sysctl -q -p /etc/sysctl.d/60-swappiness.conf || true
 # host-bootstrap: use swap only under memory pressure.
 vm.swappiness = 10

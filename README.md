@@ -249,19 +249,23 @@ this). The apply's output has the address.
 ### ip-valet's client CA
 
 ip-valet's API accepts only clients with a certificate from ip-valet's CA
-(ipvalet-personal-deployment README, *Client certificates*). Its certificate
-is public and lives here; its key never leaves your machine. In one pull
-request:
+(ipvalet-personal-deployment README, *Client certificates*). The CA's
+certificate is public and lives here, as
+`hosts/ip-valet/ipvalet-client-ca.pem` (`CN = ip-valet client CA`, valid
+until November 2046); its key never leaves your machine. stack-sync copies it
+into the ingress as `traefik/client-ca/ipvalet.pem`, and
+`MTLS_CLIENT_CAS=ipvalet` in `hosts/ip-valet/ingress.env` gives the API's
+router its client-certificate TLS option.
 
-1. add the CA certificate as `hosts/ip-valet/ipvalet-client-ca.pem`;
-2. in `hosts/ip-valet/stacks.json`, add to the ingress's `files`:
-   `{ "path": "traefik/client-ca/ipvalet.pem", "copy": "config:hosts/ip-valet/ipvalet-client-ca.pem" }`;
-3. in `hosts/ip-valet/ingress.env`, uncomment `MTLS_CLIENT_CAS=ipvalet`.
+Check that the endpoint asks for this CA:
 
-Until then the API's router has no TLS option and answers nothing; every
-other route works. To rotate the CA, put both certificates in the file, move
-the clients over, then remove the old one; `docker restart ingress-traefik-1`
-after each change (Traefik reads CA files when its TLS configuration loads).
+```bash
+openssl s_client -connect ipvalet-api.holderhub.net:443 -servername ipvalet-api.holderhub.net </dev/null 2>/dev/null | grep -A1 "Acceptable client certificate CA names"
+```
+
+To rotate the CA, put both certificates in the file, move the clients over,
+then remove the old one; `docker restart ingress-traefik-1` on the VM after
+each change (Traefik reads CA files only when its TLS configuration loads).
 
 ## Cutover
 
@@ -351,6 +355,4 @@ everything on it will be deleted.
 
 - Backups: borgmatic, from its own compose repository, as a third stack on
   each VM; a dead man's switch for it.
-- `terraform/.terraform.lock.hcl` ([Setting up](#setting-up), step 3).
-- ip-valet's client CA ([above](#ip-valets-client-ca)).
 - `bootstrap/`: the IAM JSON files from `~/aws-bootstrap`.

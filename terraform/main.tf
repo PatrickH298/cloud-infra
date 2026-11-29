@@ -13,11 +13,11 @@ locals {
   # Changing it replaces both VMs.
   blueprint_id = "debian_13"
 
-  # false until the cutover from the old authentik and ip-valet servers:
-  # records marked cutover = true below are created only once this is true
-  # (README.md, "Cutover"). The plan refuses to create a record while a
-  # record for the same name and type exists outside Terraform.
-  dns_cutover = false
+  # Names cut over from the old servers: records marked cutover = true below
+  # are created only once their name is listed here (README.md, "Cutover").
+  # The plan refuses to create a record while a record for the same name and
+  # type exists outside Terraform.
+  dns_cutover = ["auth"]
 
   vms = {
     authentik = {

@@ -16,7 +16,7 @@ locals {
         fqdn = "${rec.name}.${local.domain}"
         type = rec.type
       }
-      if local.dns_cutover || !rec.cutover
+      if !rec.cutover || contains(local.dns_cutover, rec.name)
     }
   ]...)
 }

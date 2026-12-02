@@ -21,6 +21,11 @@ locals {
 
   vms = {
     authentik = {
+      # What sets the VM up after it is built: "host-bootstrap" (stack-sync,
+      # the system before infra-ansible) or "infra-ansible" (users only, then
+      # Pi's setup run). Changing it rebuilds the VM (README.md, "Moving a VM
+      # to infra-ansible").
+      first_boot = "host-bootstrap"
       # Bump to rebuild this VM from scratch (README.md, "Rebuilding a VM").
       generation = 1
       # 2 vCPU, 4 GB RAM, 80 GB system disk, $24/month. The plan workflow
@@ -38,6 +43,8 @@ locals {
     }
 
     ip-valet = {
+      # infra-ansible calls this VM "bytebandit".
+      first_boot = "host-bootstrap"
       generation = 1
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month.
       bundle_id    = "small_3_0"

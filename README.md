@@ -11,6 +11,13 @@ stacks from their repositories' `main` branches by itself, within minutes of
 a merge. Nothing is deployed by hand, and nothing on a VM needs to survive a
 rebuild except its data disk.
 
+**Moving to infra-ansible.** Ansible on Pi
+([infra-ansible](https://github.com/PatrickH298/infra-ansible)) takes over the
+VMs one at a time, replacing host-bootstrap, stack-sync and ssh-keys-sync
+([Moving a VM to infra-ansible](#moving-a-vm-to-infra-ansible)). Terraform
+stays here: the VMs, their disks, addresses, firewalls and DNS records. Until
+a VM moves, everything below about stack-sync still describes it.
+
 **This repository is public.** So is every Actions log, Terraform plans
 included. No secret ever goes into code, variables, `user_data` or a log:
 the only secrets on a VM are files on its data disk, put there once by hand
@@ -36,8 +43,9 @@ the only secrets on a VM are files on its data disk, put there once by hand
 | Path | What it is | A change here... |
 | --- | --- | --- |
 | `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records | is applied when merged |
-| `host/host-bootstrap.sh` | First-boot setup of a VM, run once by cloud-init ([How a VM works](#how-a-vm-works)) | **rebuilds both VMs** |
-| `host/ssh-keys-sync.sh` | Installs `admin`'s SSH keys from `ssh/authorized_keys` | **rebuilds both VMs** |
+| `host/first-boot.sh` | First boot of a VM managed by infra-ansible: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else | **rebuilds every VM with `first_boot = "infra-ansible"`** |
+| `host/host-bootstrap.sh` | First-boot setup of a VM, run once by cloud-init ([How a VM works](#how-a-vm-works)) | **rebuilds every VM with `first_boot = "host-bootstrap"`** |
+| `host/ssh-keys-sync.sh` | Installs `admin`'s SSH keys from `ssh/authorized_keys` | **rebuilds every VM with `first_boot = "host-bootstrap"`** |
 | `host/stack-sync.sh` | Deploys a VM's compose stacks; runs from the VM's copy of this repository | applies on each VM within 3 minutes |
 | `hosts/<vm>/stacks.json` | Which stacks a VM runs, and the files placed into their checkouts ([stack-sync](#stack-sync)) | applies within 3 minutes |
 | `hosts/<vm>/ingress.env` | The ingress stack's `.env` on that VM | applies within 3 minutes |
@@ -105,7 +113,7 @@ about ten minutes of downtime for that VM.
 | Rebuilds | Does not rebuild |
 | --- | --- |
 | `host/host-bootstrap.sh`, `host/ssh-keys-sync.sh` (both VMs) | `hosts/<vm>/*`, `host/stack-sync.sh`: read on each run |
-| `generation`, `reboot_time`, `bundle_id` of a VM; `blueprint_id`, `timezone` (both) | `ssh/authorized_keys`: read every 10 minutes |
+| `first_boot`, `generation`, `reboot_time`, `bundle_id` of a VM; `blueprint_id`, `timezone` (both) | `ssh/authorized_keys`: read every 10 minutes |
 | | `disk_size_gb` cannot change on an existing disk |
 
 The plan shows `forces replacement` on `aws_lightsail_instance` when a merge
@@ -295,6 +303,65 @@ Then, with downtime from step 2 to the end of the apply:
 4. Stop the old servers once the new ones are confirmed, and keep their data
    until you are satisfied.
 
+## Moving a VM to infra-ansible
+
+Each VM moves on its own, authentik first: bytebandit's sign-in goes through
+it. Moving rebuilds the VM from its data disk: the stacks come back with the
+same Compose project names (`ingress`, `authentik`, `ip-valet`), so they find
+their volumes and their data under `/srv`. infra-ansible calls the ip-valet VM
+`bytebandit`.
+
+Before the first VM moves, once:
+
+- **Pi runs infra-ansible**, and Pi's key is in ssh-pubkeys as
+  `automation/pi-ansible.pub` (infra-ansible's README, "Setting up Pi").
+  `host/first-boot.sh` installs the keys at first boot and changes nothing
+  while `automation/` is empty: the VM would stay unreachable for Ansible.
+
+Then, for each VM:
+
+1. **Its vault entries**, every one its template in infra-private lists
+   (`inventory/host_vars/<vm>/vault.yml.example`: heartbeat, Borg,
+   Cloudflare, the application). Copy the application secrets exactly from
+   the files under `/srv/secrets` on the VM today: authentik's
+   `authentik.env`; ip-valet's database password, API key, OIDC client secret
+   and outpost token; the ingress's Cloudflare token on both. infra-ansible
+   writes them back to the same paths.
+2. **A pull request setting `first_boot = "infra-ansible"`** for the VM in
+   `terraform/main.tf`. Its plan replaces that VM's instance (and its disk
+   attachment and AAAA records) and nothing else. Merge it when you can run
+   the next step right away: the apply rebuilds the VM, which comes up with
+   users and keys only, no Docker and no stacks.
+3. **On Pi**, once the apply has finished:
+
+   ```bash
+   infra-run setup authentik
+   ```
+
+   It accepts the VM's new host key, mounts the data disk, installs Docker,
+   applies every update and starts the stacks, waiting until each is healthy.
+4. **Check** the service, for authentik:
+
+   ```bash
+   curl -fsS -o /dev/null -w '%{http_code}\n' https://auth.holderhub.net/-/health/ready/
+   ```
+
+   For the ip-valet VM: `infra-run setup bytebandit`, then
+   `https://bytebandit.holderhub.net` and the client-certificate check in
+   [ip-valet's client CA](#ip-valets-client-ca).
+
+From then on, Pi's daily run maintains the VM: updates and reboots, Borg
+backups of `/srv` with the apps stopped, and the stacks from their
+repositories. A rebuilt VM (a new `generation`, `bundle_id` or
+`blueprint_id`) comes back with users only: run `infra-run setup <vm>` after
+every apply that replaces one.
+
+When both have moved, the host-bootstrap side goes: `host/host-bootstrap.sh`,
+`host/ssh-keys-sync.sh`, `host/stack-sync.sh`, `hosts/`, `ssh/`, the
+`first_boot` switch and the sections above that describe them, and the
+stack-sync passages in authentik-server's and ipvalet-personal-deployment's
+READMEs.
+
 ## Day to day
 
 On a VM, as `admin`:
@@ -319,7 +386,8 @@ they have.
 
 **Rebuilding a VM:** bump its `generation` in `terraform/main.tf` and merge.
 The same happens on its own when a host script changes. Debian's next major
-release is a rebuild too: change `blueprint_id`.
+release is a rebuild too: change `blueprint_id`. A VM moved to infra-ansible
+comes back with users only: run `infra-run setup <vm>` on Pi after the apply.
 
 **Removing a VM** fails the plan on purpose (`prevent_destroy` on its disk):
 remove the protection in its own pull request first, knowing the disk and

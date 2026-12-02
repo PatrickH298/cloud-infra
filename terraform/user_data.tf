@@ -1,6 +1,15 @@
-# First-boot user data: host-bootstrap, ssh-keys-sync and this VM's
-# settings. (stack-sync is not here: the VM runs it from its checkout of this
-# repository, so it updates without a rebuild.)
+# First-boot user data, one of two kinds per VM (first_boot in main.tf):
+#
+#   "infra-ansible"   host/first-boot.sh alone: the users admin and ansible,
+#                     with their keys from ssh-pubkeys. Pi's setup run does the
+#                     rest (infra-ansible's README, "A new or rebuilt cloud
+#                     VM").
+#   "host-bootstrap"  the system before infra-ansible, below: host-bootstrap,
+#                     ssh-keys-sync and this VM's settings. (stack-sync is not
+#                     here: the VM runs it from its checkout of this
+#                     repository, so it updates without a rebuild.) Kept byte
+#                     for byte until both VMs have moved, so a VM that has not
+#                     moved is never rebuilt by this file changing.
 #
 # Lightsail accepts user data only as a single line (the provider's
 # documentation), so each file travels gzipped and base64-encoded, and the
@@ -36,7 +45,7 @@ locals {
     }
   }
 
-  user_data = {
+  user_data_host_bootstrap = {
     for name, conf in local.host_conf : name => join(" && ", concat(
       ["mkdir -p /etc/host /usr/local/sbin"],
       ["printf %s ${base64gzip(join("", [for k, v in conf : "${k}=${v}\n"]))} | base64 -d | gunzip > /etc/host/host.conf"],
@@ -45,12 +54,35 @@ locals {
     ))
   }
 
+  # The generation is first-boot's argument, so bumping it changes user_data
+  # and rebuilds the VM.
+  user_data_first_boot = {
+    for name, vm in local.vms : name => join(" && ", [
+      "mkdir -p /usr/local/sbin",
+      "printf %s ${base64gzip(file("${path.module}/../host/first-boot.sh"))} | base64 -d | gunzip > /usr/local/sbin/first-boot",
+      "chmod 0755 /usr/local/sbin/first-boot",
+      "/usr/local/sbin/first-boot ${vm.generation}",
+    ])
+  }
+
+  user_data = {
+    for name, vm in local.vms : name =>
+    vm.first_boot == "infra-ansible" ? local.user_data_first_boot[name] : local.user_data_host_bootstrap[name]
+  }
+
   # ssh/authorized_keys must hold a key before a VM exists: sshd reads keys
   # from it alone, so a VM created without one cannot be logged in to.
   admin_keys = [
     for line in split("\n", file("${path.module}/../ssh/authorized_keys")) : trimspace(line)
     if trimspace(line) != "" && !startswith(trimspace(line), "#")
   ]
+}
+
+check "first_boot_values" {
+  assert {
+    condition     = alltrue([for vm in values(local.vms) : contains(["infra-ansible", "host-bootstrap"], vm.first_boot)])
+    error_message = "first_boot must be \"infra-ansible\" or \"host-bootstrap\"."
+  }
 }
 
 # host.conf is sourced by bash: values must not need quoting.

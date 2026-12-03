@@ -42,7 +42,7 @@ the only secrets on a VM are files on its data disk, put there once by hand
 
 | Path | What it is | A change here... |
 | --- | --- | --- |
-| `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records | is applied when merged |
+| `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records; the runner's records too ([The VMs](#the-vms)) | is applied when merged |
 | `host/first-boot.sh` | First boot of a VM managed by infra-ansible: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else | **rebuilds every VM with `first_boot = "infra-ansible"`** |
 | `host/host-bootstrap.sh` | First-boot setup of a VM, run once by cloud-init ([How a VM works](#how-a-vm-works)) | **rebuilds every VM with `first_boot = "host-bootstrap"`** |
 | `host/ssh-keys-sync.sh` | Installs `admin`'s SSH keys from `ssh/authorized_keys` | **rebuilds every VM with `first_boot = "host-bootstrap"`** |
@@ -66,6 +66,11 @@ the only secrets on a VM are files on its data disk, put there once by hand
 
 `auth` and `bytebandit` are [cut over](#cutover) from the old servers.
 Everything is in `terraform/main.tf`.
+
+`runner.holderhub.net` (A and AAAA, DNS only) points at infra-ansible's
+runner, an OVH VPS for Forgejo's CI jobs (`external_hosts` in
+`terraform/dns.tf`). Only its records are here: OVH owns the VM and its
+addresses, and infra-ansible sets it up.
 
 ## How a VM works
 

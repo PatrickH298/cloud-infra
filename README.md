@@ -50,7 +50,7 @@ the only secrets on a VM are files on its data disk, put there once by hand
 | `hosts/<vm>/stacks.json` | Which stacks a VM runs, and the files placed into their checkouts ([stack-sync](#stack-sync)) | applies within 3 minutes |
 | `hosts/<vm>/ingress.env` | The ingress stack's `.env` on that VM | applies within 3 minutes |
 | `ssh/authorized_keys` | Public keys that may log in as `admin`, on both VMs | applies within 10 minutes |
-| `ci/` | Lint tool pins, the Lightsail ID check the plan runs | — |
+| `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back | — |
 | `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `ci.yml` (lint) | — |
 | `bootstrap/` | Record of the one-time AWS account setup (IAM roles) | — |
 
@@ -115,6 +115,12 @@ comes back with every stack and its state. The static IPv4 address stays; the
 IPv6 address changes and the AAAA records follow in the same apply. Expect
 about ten minutes of downtime for that VM.
 
+Lightsail drops the disk attachment, the static IP attachment and the
+firewall with the old instance. Terraform would not notice until a later
+apply, so each is replaced with its instance (`replace_triggered_by` in
+`terraform/lightsail.tf`). `ci/check-plan.sh` fails the plan, and the apply,
+if a rebuild leaves one out.
+
 | Rebuilds | Does not rebuild |
 | --- | --- |
 | `host/host-bootstrap.sh`, `host/ssh-keys-sync.sh` (both VMs) | `hosts/<vm>/*`, `host/stack-sync.sh`: read on each run |
@@ -122,7 +128,8 @@ about ten minutes of downtime for that VM.
 | | `disk_size_gb` cannot change on an existing disk |
 
 The plan shows `forces replacement` on `aws_lightsail_instance` when a merge
-would rebuild a VM.
+would rebuild a VM, and replaces that VM's disk and static IP attachments and
+its public ports with it.
 
 ### stack-sync
 
@@ -333,10 +340,11 @@ Then, for each VM:
    and outpost token; the ingress's Cloudflare token on both. infra-ansible
    writes them back to the same paths.
 2. **A pull request setting `first_boot = "infra-ansible"`** for the VM in
-   `terraform/main.tf`. Its plan replaces that VM's instance (and its disk
-   attachment and AAAA records) and nothing else. Merge it when you can run
-   the next step right away: the apply rebuilds the VM, which comes up with
-   users and keys only, no Docker and no stacks.
+   `terraform/main.tf`. Its plan replaces that VM's instance, its disk and
+   static IP attachments and its public ports, updates its AAAA records, and
+   changes nothing else. Merge it when you can run the next step right away:
+   the apply rebuilds the VM, which comes up with users and keys only, no
+   Docker and no stacks.
 3. **On Pi**, once the apply has finished:
 
    ```bash

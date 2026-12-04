@@ -44,7 +44,7 @@ locals {
 
     ip-valet = {
       # infra-ansible calls this VM "bytebandit".
-      first_boot = "host-bootstrap"
+      first_boot = "infra-ansible"
       generation = 1
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month.
       bundle_id    = "small_3_0"

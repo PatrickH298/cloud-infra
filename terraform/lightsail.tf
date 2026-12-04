@@ -7,6 +7,14 @@
 # again; host-bootstrap waits for it and the stacks come back with their
 # state. The static IPv4 address stays; the IPv6 address changes and the AAAA
 # records follow in the same apply.
+#
+# Lightsail drops the disk attachment, the static IP attachment and the
+# firewall with the old instance, and the provider deletes an instance
+# without detaching anything first. Terraform would keep all three in its
+# state and leave the new instance without them, until a later apply
+# noticed. So each is replaced with its instance (replace_triggered_by: an
+# instance's ARN is new with every instance, and only then).
+# ci/check-plan.sh fails a plan that rebuilds a VM without them.
 
 resource "aws_lightsail_disk" "data" {
   for_each = local.vms
@@ -58,6 +66,10 @@ resource "aws_lightsail_disk_attachment" "data" {
   # Lightsail's name for the attachment point; inside the VM the disk is
   # found by its filesystem label, not by device name.
   disk_path = "/dev/xvdf"
+
+  lifecycle {
+    replace_triggered_by = [aws_lightsail_instance.vm[each.key].arn]
+  }
 }
 
 resource "aws_lightsail_static_ip" "vm" {
@@ -71,6 +83,10 @@ resource "aws_lightsail_static_ip_attachment" "vm" {
 
   static_ip_name = aws_lightsail_static_ip.vm[each.key].name
   instance_name  = aws_lightsail_instance.vm[each.key].name
+
+  lifecycle {
+    replace_triggered_by = [aws_lightsail_instance.vm[each.key].arn]
+  }
 }
 
 # The whole firewall: Lightsail closes every port not listed. SSH is open to
@@ -89,5 +105,10 @@ resource "aws_lightsail_instance_public_ports" "vm" {
       cidrs      = ["0.0.0.0/0"]
       ipv6_cidrs = ["::/0"]
     }
+  }
+
+  # A new instance starts with Lightsail's default firewall: 22 and 80 only.
+  lifecycle {
+    replace_triggered_by = [aws_lightsail_instance.vm[each.key].arn]
   }
 }

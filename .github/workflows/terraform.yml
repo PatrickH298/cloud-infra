@@ -65,6 +65,9 @@ jobs:
       - name: terraform plan
         run: terraform plan -lock-timeout=5m -out=tfplan
 
+      - name: A rebuilt VM gets its disk, static IP and firewall back
+        run: ../ci/check-plan.sh tfplan
+
   apply:
     name: apply
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -109,6 +112,10 @@ jobs:
 
       - name: terraform plan
         run: terraform plan -lock-timeout=10m -out=tfplan
+
+      # The same check as the plan job's, on the plan about to be applied.
+      - name: A rebuilt VM gets its disk, static IP and firewall back
+        run: ../ci/check-plan.sh tfplan
 
       - name: terraform apply
         run: terraform apply -lock-timeout=10m tfplan

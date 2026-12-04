@@ -1,12 +1,12 @@
 # Per VM: the instance, its data disk at /srv, a static IPv4 address and the
 # Lightsail firewall.
 #
-# Rebuilding a VM (a changed host script, blueprint or bundle): Terraform
-# detaches the disk (the provider stops the instance first, so it shuts down
-# cleanly), destroys the instance, creates the new one and attaches the disk
-# again; host-bootstrap waits for it and the stacks come back with their
-# state. The static IPv4 address stays; the IPv6 address changes and the AAAA
-# records follow in the same apply.
+# Rebuilding a VM (a changed first-boot script, generation, blueprint or
+# bundle): Terraform detaches the disk (the provider stops the instance
+# first, so it shuts down cleanly), destroys the instance, creates the new one
+# and attaches the disk again. Pi's setup run mounts it, and the stacks come
+# back with their state. The static IPv4 address stays; the IPv6 address
+# changes and the AAAA records follow in the same apply.
 #
 # Lightsail drops the disk attachment, the static IP attachment and the
 # firewall with the old instance, and the provider deletes an instance
@@ -46,16 +46,11 @@ resource "aws_lightsail_instance" "vm" {
   ip_address_type   = "dualstack"
   user_data         = local.user_data[each.key]
   # No key_pair_name: Lightsail's default key is installed at launch, and
-  # host-bootstrap stops sshd from reading it (keys come from
-  # ssh/authorized_keys only).
+  # first-boot stops sshd from reading it (keys come from ssh-pubkeys only).
 
   lifecycle {
     precondition {
-      condition     = length(local.admin_keys) > 0
-      error_message = "ssh/authorized_keys has no key. Add yours first: the VMs accept no other login."
-    }
-    precondition {
-      # EC2's limit; Lightsail documents none. Shrink the host scripts
+      # EC2's limit; Lightsail documents none. Shrink host/first-boot.sh
       # rather than finding out at apply time.
       condition     = length(local.user_data[each.key]) <= 16384
       error_message = "user_data for ${each.key} is ${length(local.user_data[each.key])} bytes, over 16 KiB."
@@ -98,7 +93,8 @@ resource "aws_lightsail_static_ip_attachment" "vm" {
 }
 
 # The whole firewall: Lightsail closes every port not listed. SSH is open to
-# everyone, keys only (host-bootstrap); 80 and 443 go to Traefik.
+# everyone, keys only (first-boot, then infra-ansible's sshd role); 80 and
+# 443 go to Traefik.
 resource "aws_lightsail_instance_public_ports" "vm" {
   for_each = local.vms
 

@@ -1,12 +1,11 @@
-# The VMs. What runs on each is not here but in hosts/<name>/stacks.json,
-# which the VM reads from main every few minutes (README.md, "How a VM works").
+# The VMs. What runs on each is not here but in infra-ansible, which sets
+# each VM up and runs its stacks (README.md, "How a VM is set up").
 
 locals {
   aws_region        = "us-east-2"
   availability_zone = "us-east-2a"
   repository        = "PatrickH298/cloud-infra"
   domain            = "holderhub.net"
-  timezone          = "America/New_York"
 
   # Lightsail image for both VMs. The plan workflow checks that it exists
   # (ci/check-lightsail-ids.sh lists the Debian ones if it does not).
@@ -21,11 +20,6 @@ locals {
 
   vms = {
     authentik = {
-      # What sets the VM up after it is built: "host-bootstrap" (stack-sync,
-      # the system before infra-ansible) or "infra-ansible" (users only, then
-      # Pi's setup run). Changing it rebuilds the VM (README.md, "Moving a VM
-      # to infra-ansible").
-      first_boot = "infra-ansible"
       # Bump to rebuild this VM from scratch (README.md, "Rebuilding a VM").
       generation = 1
       # 2 vCPU, 4 GB RAM, 80 GB system disk, $24/month. The plan workflow
@@ -34,23 +28,19 @@ locals {
       # The data disk at /srv. Lightsail disks cannot grow: a bigger one
       # means a snapshot and a new disk.
       disk_size_gb = 16
-      # Local time (timezone above). Unattended upgrades run at about 04:00
-      # and reboot here only when an update needs it.
-      reboot_time = "04:30"
       dns_records = [
         { name = "auth", types = ["A", "AAAA"], cutover = true },
       ]
     }
 
     ip-valet = {
-      # infra-ansible calls this VM "bytebandit".
-      first_boot = "infra-ansible"
+      # infra-ansible calls this VM "bytebandit". The key stays "ip-valet":
+      # Lightsail names the VM, its disk and its address after it, so
+      # renaming it would replace all three.
       generation = 1
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month.
       bundle_id    = "small_3_0"
       disk_size_gb = 16
-      # After authentik's, which ip-valet's sign-in depends on.
-      reboot_time = "05:00"
       dns_records = [
         { name = "bytebandit", types = ["A", "AAAA"], cutover = true },
         { name = "ipvalet-api", types = ["A", "AAAA"], cutover = false },

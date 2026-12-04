@@ -17,4 +17,5 @@ they are applied in the account.
 The Cloudflare tokens: `CLOUDFLARE_API_TOKEN_READ` needs *Zone / DNS / Read*
 (the plan reads existing records, `terraform/dns.tf`), `CLOUDFLARE_API_TOKEN`
 *Zone / DNS / Edit*, both for holderhub.net only. The VMs' own tokens, for
-certificates, are separate ([README.md](../README.md#first-boot-of-a-vm)).
+certificates, are separate: one per VM, in infra-private's vault, which
+infra-ansible writes to the VM.

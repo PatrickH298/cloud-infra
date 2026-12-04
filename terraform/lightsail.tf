@@ -15,6 +15,11 @@
 # noticed. So each is replaced with its instance (replace_triggered_by: an
 # instance's ARN is new with every instance, and only then).
 # ci/check-plan.sh fails a plan that rebuilds a VM without them.
+#
+# Removing the disk attachment stops the instance, and Lightsail refuses to
+# change an instance's ports while it is stopping. So the static IP
+# attachment and the firewall depend on the disk attachment: Terraform
+# removes them first, while the instance runs, and creates them after it.
 
 resource "aws_lightsail_disk" "data" {
   for_each = local.vms
@@ -84,6 +89,9 @@ resource "aws_lightsail_static_ip_attachment" "vm" {
   static_ip_name = aws_lightsail_static_ip.vm[each.key].name
   instance_name  = aws_lightsail_instance.vm[each.key].name
 
+  # Removed before the disk attachment, which stops the instance.
+  depends_on = [aws_lightsail_disk_attachment.data]
+
   lifecycle {
     replace_triggered_by = [aws_lightsail_instance.vm[each.key].arn]
   }
@@ -106,6 +114,10 @@ resource "aws_lightsail_instance_public_ports" "vm" {
       ipv6_cidrs = ["::/0"]
     }
   }
+
+  # Removed before the disk attachment, which stops the instance: Lightsail
+  # refuses to change the ports of an instance that is stopping.
+  depends_on = [aws_lightsail_disk_attachment.data]
 
   # A new instance starts with Lightsail's default firewall: 22 and 80 only.
   lifecycle {

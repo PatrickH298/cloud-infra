@@ -119,7 +119,12 @@ Lightsail drops the disk attachment, the static IP attachment and the
 firewall with the old instance. Terraform would not notice until a later
 apply, so each is replaced with its instance (`replace_triggered_by` in
 `terraform/lightsail.tf`). `ci/check-plan.sh` fails the plan, and the apply,
-if a rebuild leaves one out.
+if a rebuild leaves one out. The static IP attachment and the firewall go
+first: removing the disk attachment stops the instance, and Lightsail
+refuses to change the ports of an instance that is stopping.
+
+If an apply stops half-way, the next one finishes the rebuild: its plan
+creates what the first one removed. Re-run the apply job on `main`.
 
 | Rebuilds | Does not rebuild |
 | --- | --- |

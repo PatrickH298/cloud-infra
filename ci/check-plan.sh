@@ -1,11 +1,14 @@
 #!/bin/bash
-# Checks that a plan which rebuilds a VM also replaces what was attached to
-# the old instance: the data disk's attachment, the static IP's attachment
-# and the firewall. Lightsail drops all three with the old instance, but
-# Terraform would keep them in its state and never attach them to the new
-# one: the VM would come up without /srv, without its static IPv4 address
-# and with Lightsail's default firewall, until a later apply noticed.
-# replace_triggered_by in lightsail.tf ties them to the instance.
+# Checks that a plan which rebuilds a VM also creates, for the new instance,
+# what was attached to the old one: the data disk's attachment, the static
+# IP's attachment and the firewall. Lightsail drops all three with the old
+# instance, but Terraform would keep them in its state and never attach them
+# to the new one: the VM would come up without /srv, without its static IPv4
+# address and with Lightsail's default firewall, until a later apply
+# noticed. replace_triggered_by in lightsail.tf ties them to the instance.
+#
+# Each must be replaced, or created when it is already gone from the state
+# (an apply that stopped half-way detached it).
 #
 # Run from terraform/ after `terraform plan -out=tfplan`. It prints resource
 # addresses only, never values.
@@ -25,10 +28,10 @@ failed=0
 for vm in "${rebuilt[@]}"; do
   for resource in aws_lightsail_disk_attachment.data aws_lightsail_static_ip_attachment.vm aws_lightsail_instance_public_ports.vm; do
     address="${resource}[\"${vm}\"]"
-    if jq -e --arg address "$address" '.resource_changes[]? | select(.address == $address and (.change.actions | sort) == ["create", "delete"])' <<<"$plan" >/dev/null; then
-      echo "$vm is rebuilt, and $address is replaced with it."
+    if jq -e --arg address "$address" '.resource_changes[]? | select(.address == $address and any(.change.actions[]; . == "create"))' <<<"$plan" >/dev/null; then
+      echo "$vm is rebuilt, and $address is created for the new instance."
     else
-      echo "::error::The plan rebuilds $vm but does not replace $address, which Lightsail drops with the old instance."
+      echo "::error::The plan rebuilds $vm but does not create $address for the new instance: Lightsail drops it with the old one."
       failed=1
     fi
   done

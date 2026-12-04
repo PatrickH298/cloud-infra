@@ -25,7 +25,7 @@ locals {
       # the system before infra-ansible) or "infra-ansible" (users only, then
       # Pi's setup run). Changing it rebuilds the VM (README.md, "Moving a VM
       # to infra-ansible").
-      first_boot = "host-bootstrap"
+      first_boot = "infra-ansible"
       # Bump to rebuild this VM from scratch (README.md, "Rebuilding a VM").
       generation = 1
       # 2 vCPU, 4 GB RAM, 80 GB system disk, $24/month. The plan workflow

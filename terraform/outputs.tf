@@ -14,7 +14,7 @@ output "dns_records" {
   value       = { for key, r in cloudflare_dns_record.vm : key => r.content }
 }
 
-output "host_files_sha256" {
-  description = "Hashes of the files in user_data: a change here rebuilds the VMs."
-  value       = { for dst, src in local.host_files : dst => filesha256(src) }
+output "first_boot_sha256" {
+  description = "Hash of host/first-boot.sh, the script in user_data: a change here rebuilds the VMs."
+  value       = filesha256("${path.module}/../host/first-boot.sh")
 }

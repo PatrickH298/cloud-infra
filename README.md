@@ -1,16 +1,16 @@
 # cloud-infra
 
 Terraform for two Debian 13 VMs on Amazon Lightsail (us-east-2): one runs
-[authentik](https://github.com/PatrickH298/authentik-server), the other
-[ip-valet](https://github.com/PatrickH298/ipvalet-personal-deployment), each
-behind the [Traefik + CrowdSec ingress](https://github.com/PatrickH298/traefik-crowdsec).
+[authentik](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/authentik), the other
+[ip-valet](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/ip-valet), each
+behind the [Traefik + CrowdSec ingress](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/traefik-crowdsec).
 
 Terraform builds the VMs, their data disks, static IPv4 addresses, firewalls
 and Cloudflare records from this repository. Everything on the VMs is
 [infra-ansible](https://github.com/PatrickH298/infra-ansible)'s, run from Pi:
 users and SSH, Docker, updates and reboots, Borg backups of `/srv`, and the
-stacks from their repositories. Nothing on a VM needs to survive a rebuild
-except its data disk.
+stacks, which live in its `stacks/` directory. Nothing on a VM needs to
+survive a rebuild except its data disk.
 
 Until December 2026, each VM set itself up (host-bootstrap) and deployed its
 own stacks (stack-sync). Both moved to infra-ansible; Git history has the old
@@ -32,7 +32,7 @@ to `/srv/secrets` on the data disk.
  Pi, at home                                                  ▲
  ┌─────────────────────┐ SSH as ansible: setup, daily run     │
  │ infra-ansible       │ ─────────────────────────────────────┘
- │ infra-private       │ stacks from their GitHub repositories
+ │ infra-private       │ stacks from infra-ansible's stacks/
  └─────────────────────┘
 ```
 
@@ -40,7 +40,7 @@ to `/srv/secrets` on the data disk.
 
 | Path | What it is | A change here... |
 | --- | --- | --- |
-| `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records; the runner's records too ([The VMs](#the-vms)) | is applied when merged |
+| `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records ([The VMs](#the-vms)) | is applied when merged |
 | `host/first-boot.sh` | First boot of a VM: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else ([First boot](#first-boot)) | **rebuilds every VM** |
 | `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back | — |
 | `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `ci.yml` (lint) | — |
@@ -53,7 +53,7 @@ to `/srv/secrets` on the data disk.
 | Name in infra-ansible | `authentik` | `bytebandit` |
 | Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month |
 | Data disk at `/srv` | 16 GB | 16 GB |
-| Stacks (infra-ansible's `inventory/host_vars/`) | ingress, [authentik-server](https://github.com/PatrickH298/authentik-server) | ingress, [ipvalet-personal-deployment](https://github.com/PatrickH298/ipvalet-personal-deployment) |
+| Stacks (infra-ansible's `inventory/host_vars/`) | ingress, [authentik](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/authentik) | ingress, [ip-valet](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/ip-valet) |
 | DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) |
 
 `auth` and `bytebandit` are [cut over](#cutover) from the old servers.
@@ -65,11 +65,6 @@ ip-valet's API accepts only clients with a certificate from ip-valet's CA.
 The CA's certificate, and the ingress setting that requires it, are in
 infra-ansible (`files/bytebandit/ipvalet-client-ca.pem`, and `MTLS_CLIENT_CAS`
 in its bytebandit inventory).
-
-`runner.holderhub.net` (A and AAAA, DNS only) points at infra-ansible's
-runner, an OVH VPS for Forgejo's CI jobs (`external_hosts` in
-`terraform/dns.tf`). Only its records are here: OVH owns the VM and its
-addresses, and infra-ansible sets it up.
 
 ## How a VM is set up
 
@@ -198,8 +193,8 @@ old server until it is listed in `dns_cutover` there. `auth` and
 request that adds a name:
 
 1. Its VM built and healthy: for `auth`, authentik imported
-   (authentik-server README, *Importing an existing authentik*); for
-   `bytebandit`, ip-valet's secrets in place.
+   (infra-ansible's `stacks/authentik/README.md`, *Importing an existing
+   authentik*); for `bytebandit`, ip-valet's secrets in place.
 2. Tested without DNS, from your machine (the wildcard certificate works
    before DNS moves):
 

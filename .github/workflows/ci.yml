@@ -34,7 +34,7 @@ jobs:
         run: yamllint --strict .
 
       - name: shellcheck
-        run: shellcheck host/*.sh ci/*.sh
+        run: shellcheck host/*.sh ci/*.sh nixos-test/*.sh
 
       - name: actionlint
         run: actionlint
@@ -43,3 +43,28 @@ jobs:
         run: zizmor --persona regular .github/workflows
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # Temporary, with nixos-test/: what the apply installs on the test VM builds.
+  nixos-test:
+    name: NixOS test build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          # Fetching the public inputs from GitHub, without its anonymous rate limit.
+          github_access_token: ${{ github.token }}
+      - name: Build both systems, their disk scripts and nixos-anywhere
+        working-directory: nixos-test
+        run: |
+          nix build --print-build-logs --no-link --no-update-lock-file \
+            .#nixos-anywhere \
+            .#nixosConfigurations.lightsail-test-{nvme0n1,xvda}.config.system.build.{toplevel,diskoScript}
+      - name: Format
+        working-directory: nixos-test
+        run: nix fmt -- --check flake.nix configuration.nix

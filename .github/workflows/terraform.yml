@@ -117,5 +117,10 @@ jobs:
       - name: A rebuilt VM gets its disk, static IP and firewall back
         run: ../ci/check-plan.sh tfplan
 
+      # Temporary: terraform/nixos-test.tf's install runs nixos-anywhere.
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          github_access_token: ${{ github.token }}
+
       - name: terraform apply
         run: terraform apply -lock-timeout=10m tfplan

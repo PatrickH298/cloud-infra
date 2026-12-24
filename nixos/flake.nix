@@ -48,6 +48,7 @@
       # Named as Terraform names the VMs (terraform/main.tf).
       nixosConfigurations = {
         authentik = host ./hosts/authentik;
+        headscale = host ./hosts/headscale;
         ip-valet = host ./hosts/ip-valet;
       };
 
@@ -63,7 +64,8 @@
             inherit (vm.config.system.build) toplevel diskoScript;
           }
         ) self.nixosConfigurations
-        # <vm>-stacks: its stacks' compose files, as the VM runs them.
+        # <vm>-stacks: its stacks' compose files, as the VM runs them, where it
+        # has stacks.
         // lib.mapAttrs' (
           name: vm:
           lib.nameValuePair "${name}-stacks" (
@@ -82,9 +84,9 @@
                 touch $out
               ''
           )
-        ) self.nixosConfigurations
-        # vm-<vm>: its configuration in a VM, with small stand-in stacks and an
-        # empty data disk.
+        ) (lib.filterAttrs (_: vm: vm.config.cloud.stacks != { }) self.nixosConfigurations)
+        # vm-<vm>: its configuration in a VM, with an empty data disk, and
+        # small stand-ins for its stacks.
         // lib.mapAttrs' (
           name: _:
           lib.nameValuePair "vm-${name}" (

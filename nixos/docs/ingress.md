@@ -63,7 +63,7 @@ changes a stack.
 | Path | What it is |
 | --- | --- |
 | `stacks/ingress/compose.yaml` | The stack. Traefik's static configuration is its `TRAEFIK_*` environment |
-| `stacks/ingress/overlays/` | The wildcard certificate, which both VMs turn on |
+| `stacks/ingress/overlays/` | The wildcard certificate, which both VMs with an ingress turn on |
 | `stacks/ingress/traefik/dynamic/` | TLS options and middlewares |
 | `stacks/ingress/crowdsec/` | What CrowdSec reads, and its settings |
 | `hosts/<vm>/stacks.nix` | What differs per VM, under `cloud.stacks.ingress`: the `.env` (`env`), and the VM's own files (`files`) |

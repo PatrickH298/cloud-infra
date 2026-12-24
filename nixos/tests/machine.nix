@@ -1,6 +1,5 @@
-# What stands in for the outside in a VM's test (ip-valet.nix, authentik.nix):
-# small stacks under the real ones' names, an empty disk, secrets made for the
-# test, a Borg repository on the VM, and a web server that writes down what
+# What stands in for the outside in every VM's test: an empty disk, secrets made
+# for the test, a Borg repository on the VM, and a web server that writes down what
 # healthchecks.io and Pushover would get.
 {
   config,
@@ -32,11 +31,6 @@ let
         echo "$plain" > plain.json
         sops encrypt --age "$(age-keygen -y $out/age.key)" --output-type yaml plain.json > $out/secrets.yaml
       '';
-  image = pkgs.dockerTools.buildImage {
-    name = "stack-test";
-    tag = "latest";
-    copyToRoot = [ pkgs.busybox ];
-  };
   # Answers every request with Pushover's "status 1", and writes each one
   # down.
   standIn = pkgs.writers.writePython3 "stand-in" { } ''
@@ -72,36 +66,16 @@ in
       emptyDiskImages = [ 1024 ];
       # Only the interface the VM reaches the outside with, as on Lightsail.
       vlans = [ ];
-      fileSystems = import ../modules/data-disk-mounts.nix;
+      fileSystems = import ../modules/data-disk-mounts.nix {
+        inherit lib;
+        docker = config.virtualisation.docker.enable;
+      };
     };
 
     sops.defaultSopsFile = lib.mkForce "${secrets}/secrets.yaml";
     # It is checked at evaluation, before the test's file is built.
     sops.validateSopsFiles = false;
     environment.etc."test/age.key".source = "${secrets}/age.key";
-
-    cloud.stacks.ingress = {
-      src = lib.mkForce ./stacks/ingress;
-      files = lib.mkForce { };
-      env = lib.mkForce "";
-    };
-    # There is no registry to pull from.
-    # Wants, not Requires, so that a restart of Docker reaches the stacks
-    # through their own units alone (../modules/stacks.nix). And nothing
-    # without the data disk, as the stacks, or `docker load` would have the
-    # socket start Docker again and again.
-    systemd.services.load-test-image = {
-      wants = [ "docker.service" ];
-      after = [ "docker.service" ];
-      unitConfig.RequiresMountsFor = [ "/srv" ];
-      wantedBy = [ "stack-ingress.service" ];
-      before = [ "stack-ingress.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-      };
-      script = "${lib.getExe config.virtualisation.docker.package} load -i ${image}";
-    };
 
     cloud.nightly = {
       repo = lib.mkForce "/var/lib/borg-repo";

@@ -1,5 +1,6 @@
 # Apart from data-disk.nix because the VM test needs them too: a test VM
 # ignores the system's own fileSystems.
+{ lib, docker }:
 {
   "/srv" = {
     device = "/dev/disk/by-label/srv-data";
@@ -11,7 +12,8 @@
       "x-systemd.device-timeout=90s"
     ];
   };
-
+}
+// lib.optionalAttrs docker {
   # Docker's named volumes (certificates, CrowdSec's database) are state, so
   # they live on the data disk. The rest of /var/lib/docker comes back by
   # itself.

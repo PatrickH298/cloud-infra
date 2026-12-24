@@ -1,4 +1,4 @@
-# Put before each VM test's script (ip-valet.nix, authentik.nix).
+# Put before each VM test's script (ip-valet.nix, authentik.nix, headscale.nix).
 def containers():
     """Each container's id, by project and service."""
     out = machine.succeed(

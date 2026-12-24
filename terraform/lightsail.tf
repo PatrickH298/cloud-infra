@@ -87,7 +87,8 @@ resource "aws_lightsail_static_ip_attachment" "vm" {
 }
 
 # The whole firewall: Lightsail closes every port not listed. SSH is open to
-# everyone, keys only (nixos/modules/base.nix); 80 and 443 go to Traefik.
+# everyone, keys only (nixos/modules/base.nix); 80 and 443 go to the VM's
+# ingress, or to Headscale. A VM's udp_ports are open beside them.
 resource "aws_lightsail_instance_public_ports" "vm" {
   for_each = local.vms
 
@@ -97,6 +98,17 @@ resource "aws_lightsail_instance_public_ports" "vm" {
     for_each = [22, 80, 443]
     content {
       protocol   = "tcp"
+      from_port  = port_info.value
+      to_port    = port_info.value
+      cidrs      = ["0.0.0.0/0"]
+      ipv6_cidrs = ["::/0"]
+    }
+  }
+
+  dynamic "port_info" {
+    for_each = try(each.value.udp_ports, [])
+    content {
+      protocol   = "udp"
       from_port  = port_info.value
       to_port    = port_info.value
       cidrs      = ["0.0.0.0/0"]

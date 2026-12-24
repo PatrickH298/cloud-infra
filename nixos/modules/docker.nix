@@ -1,7 +1,11 @@
-# Docker, which the stacks run on (stacks.nix).
+# Docker, which the stacks run on (stacks.nix). A VM without stacks has none.
+{ config, lib, ... }:
+let
+  enable = config.cloud.stacks != { };
+in
 {
   virtualisation.docker = {
-    enable = true;
+    inherit enable;
     daemon.settings = {
       # Containers keep running while the daemon is down (a crash). An update
       # restarts them all, with their stacks (stacks.nix).
@@ -20,5 +24,5 @@
   # socket first and starts them last: every stack would reload with no Docker
   # to talk to and fail, and the containers that bind /var/run/docker.sock
   # would keep the old, dead socket.
-  systemd.services.docker.stopIfChanged = false;
+  systemd.services.docker = lib.mkIf enable { stopIfChanged = false; };
 }

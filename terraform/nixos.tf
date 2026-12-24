@@ -7,8 +7,8 @@
 #      not there yet, so the installer cannot touch it;
 #   3. lightsail.tf attaches the disk, the static IPv4 address and the
 #      firewall (its depends_on);
-#   4. nixos/start.sh reboots the VM with its disk, unless its ingress answers
-#      already, and waits for its ingress.
+#   4. nixos/start.sh reboots the VM with its disk, unless port 80 answers
+#      already, and waits until it does.
 #
 # After that the VM follows main by itself (nixos/modules/deploy.nix), and
 # Terraform does not touch its system again.

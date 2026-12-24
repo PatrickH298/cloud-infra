@@ -2,7 +2,8 @@
 # keep_last):
 #
 #   1. pause comin, so no deployment starts a stack in the middle;
-#   2. stop the stacks, back up /srv with Borg, start them again;
+#   2. stop the stacks (or the services that keep state on /srv), back up /srv
+#      with Borg, start them again;
 #   3. delete the oldest archives, and the images no container uses;
 #   4. resume comin, and reboot if the system now installed has another
 #      kernel, initrd or modules than the running one.
@@ -39,7 +40,7 @@ else
   echo "comin was not paused: paused already, or not running" >&2
 fi
 
-echo "Stopping the stacks"
+echo "Stopping ${units[*]}"
 stopped=1
 systemctl stop "${units[@]}"
 
@@ -48,8 +49,8 @@ borg_ok create --stats --one-file-system --exclude-caches --exclude /srv/lost+fo
   --compression zstd,3 --lock-wait 600 "::$prefix-{now:%Y-%m-%dT%H:%M:%S}" /srv ||
   failed+=("the backup")
 
-echo "Starting the stacks"
-systemctl start "${units[@]}" || failed+=("starting the stacks")
+echo "Starting them again"
+systemctl start "${units[@]}" || failed+=("starting ${units[*]}")
 stopped=0
 
 if ((${#failed[@]} == 0)); then
@@ -59,7 +60,10 @@ if ((${#failed[@]} == 0)); then
     failed+=("deleting old archives")
   fi
   # Images alone: a stack that is stopped keeps its containers and networks.
-  docker image prune --all --force || failed+=("deleting old images")
+  # A VM without stacks has no Docker.
+  if command -v docker >/dev/null; then
+    docker image prune --all --force || failed+=("deleting old images")
+  fi
 fi
 
 if ((${#failed[@]})); then

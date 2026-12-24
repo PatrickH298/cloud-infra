@@ -9,7 +9,7 @@ locals {
   # The Lightsail image each VM starts from, for the minutes until NixOS is
   # installed over it (nixos.tf). The plan workflow checks that it exists
   # (ci/check-lightsail-ids.sh lists the Debian ones if it does not). Changing
-  # it replaces both VMs.
+  # it replaces every VM.
   blueprint_id = "debian_13"
 
   # Names cut over from the old servers: records marked cutover = true below
@@ -31,6 +31,22 @@ locals {
       dns_records = [
         { name = "auth", types = ["A", "AAAA"], cutover = true },
       ]
+    }
+
+    headscale = {
+      generation = 1
+      # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month. Headscale needs far
+      # less, but the VM builds its own system, and evaluating one takes
+      # about 1 GB (nixos/modules/deploy.nix).
+      bundle_id = "small_3_0"
+      # Headscale's database and keys take a few MB: this is Lightsail's
+      # smallest disk.
+      disk_size_gb = 8
+      dns_records = [
+        { name = "headscale", types = ["A", "AAAA"], cutover = false },
+      ]
+      # STUN, for Headscale's own relay (nixos/hosts/headscale/headscale.nix).
+      udp_ports = [3478]
     }
 
     ip-valet = {

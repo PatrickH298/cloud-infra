@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "NixOS and the other flake inputs move together, in one flake.lock update a day. It merges itself overnight once CI passes, so that the VMs switch at night, before their nightly runs. Terraform does not apply for it (.github/workflows/terraform.yml).",
+    "NixOS and the other flake inputs move together, in one flake.lock update, opened as soon as one of them has moved. It merges itself once CI passes, at any hour but 4 to 7 AM: the VMs back up and reboot then, and the pause their nightly run puts on deployments does not stop one that is under way. Terraform does not apply for it (.github/workflows/terraform.yml).",
     "Nothing else merges itself: merging to main applies Terraform, and the VMs deploy main within a minute. Every other update waits for review.",
     "Updates wait 3 days after their release. One whose source gives no release date (any image that is not on Docker Hub, a git branch such as NixOS's next release) is proposed at once rather than held back for good.",
     "ignorePaths replaces the presets' list, which skips every tests directory: the ingress's test application is pinned like the stacks. The stand-in stacks' image is built by the VM test and is in no registry.",
@@ -28,9 +28,9 @@
   "nix": {
     "enabled": true,
     "lockFileMaintenance": {
-      "schedule": ["* 6-21 * * *"],
+      "schedule": ["at any time"],
       "automerge": true,
-      "automergeSchedule": ["* 22-23,0-2 * * *"]
+      "automergeSchedule": ["* 0-3,7-23 * * *"]
     }
   },
   "lockFileMaintenance": {
@@ -71,7 +71,7 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "The daily flake.lock update first: Renovate opens 2 pull requests an hour and keeps 10 open at most, and other updates waiting for a review must not hold it up",
+      "description": "The flake.lock update first: Renovate opens 2 pull requests an hour and keeps 10 open at most, and other updates waiting for a review must not hold it up",
       "matchManagers": ["nix"],
       "matchUpdateTypes": ["lockFileMaintenance"],
       "prPriority": 10

@@ -106,11 +106,11 @@ its data stays on the data disk throughout.
    is merged.
 
 2. **The VM's key**, made on your workstation and kept only on the data disk.
-   This step and the next need age 1.3 or later (post-quantum keys) and sops
-   3.13 or later, which a shell from this release of nixpkgs has:
+   This step and the next need age 1.3 or later (post-quantum keys), sops 3.13
+   or later and ansible-vault, which a shell from this release of nixpkgs has:
 
    ```bash
-   nix shell github:NixOS/nixpkgs/nixos-26.11#{age,sops,yq-go,jq}
+   nix shell github:NixOS/nixpkgs/nixos-26.11#{age,sops,yq-go,jq,ansible}
    ```
 
    In it, make the key. This prints the public key, then `Saved on the VM`:
@@ -122,11 +122,19 @@ its data stays on the data disk throughout.
    In [`.sops.yaml`](.sops.yaml), put it in place of `&ip-valet`'s
    `age1replace-me`, and your own two public keys in place of the others.
 
-3. **The secrets**, from infra-private's vault, in this directory. No value is
-   written to a file or shown. `$XDG_RUNTIME_DIR/vault-key` holds the vault's
-   key, and `yq` is `yq-go`:
+3. **The secrets**, from infra-private's vault, in the same shell. No value is
+   shown or written to a file. First the vault's key, in a file in memory; this
+   asks for it, so paste it alone:
 
    ```bash
+   read -rsp 'Vault key: ' k; (umask 077; printf '%s\n' "$k" > "$XDG_RUNTIME_DIR/vault-key"); unset k
+   ```
+
+   Then, with this repository and infra-private checked out in your home
+   directory:
+
+   ```bash
+   cd ~/cloud-infra/nixos
    set -o pipefail
    vault() { ansible-vault view --vault-password-file "$XDG_RUNTIME_DIR/vault-key" ~/infra-private/inventory/"$1"/vault.yml | yq -o=json; }
    { vault group_vars/all && vault host_vars/bytebandit; } |
@@ -139,11 +147,12 @@ its data stays on the data disk throughout.
           "ipvalet-outpost-token"}
        | with_entries(if .value == null then error("missing: " + .key) else .value |= tostring end)' |
      sops encrypt --filename-override secrets/ip-valet.yaml --input-type json --output-type yaml > secrets/new.yaml &&
-     mv secrets/new.yaml secrets/ip-valet.yaml
+     mv secrets/new.yaml secrets/ip-valet.yaml && echo Saved || rm -f secrets/new.yaml
    ```
 
-   Look them over with `sops secrets/ip-valet.yaml`, then commit both files in
-   a pull request and merge it.
+   It ends with `Saved`. Look them over with `sops secrets/ip-valet.yaml`,
+   delete the key's file (`rm "$XDG_RUNTIME_DIR/vault-key"`), then commit
+   `.sops.yaml` and `secrets/ip-valet.yaml` in a pull request and merge it.
 
 4. **A backup, and a copy of the disk.** On Pi, `infra-run daily bytebandit`.
    Then a snapshot of the data disk, to delete once the VM has run well for a

@@ -1,0 +1,30 @@
+# Stands in for the ingress in tests/vm.nix: a network another stack joins, a
+# named volume, and a secret as the real one gets it. It turns healthy only
+# once it can read both.
+name: ingress
+
+services:
+  web:
+    image: stack-test:latest
+    user: "65532:65532"
+    command: ["sleep", "infinity"]
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "test", "-s", "/run/secrets/cf_dns_api_token", "-a", "-e", "/state/from-before"]
+      interval: 2s
+    networks: [shared]
+    secrets: [cf_dns_api_token]
+    volumes:
+      - state:/state
+
+networks:
+  shared:
+    name: shared
+
+volumes:
+  state:
+
+secrets:
+  cf_dns_api_token:
+    file: ./secrets/cf_dns_api_token

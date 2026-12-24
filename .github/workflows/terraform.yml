@@ -117,5 +117,9 @@ jobs:
       - name: A rebuilt VM gets its disk, static IP and firewall back
         run: ../ci/check-plan.sh tfplan
 
+      # While the old VM still runs. Nothing to do for most applies.
+      - name: Build the NixOS systems the plan installs
+        run: ../ci/build-nixos.sh tfplan
+
       - name: terraform apply
         run: terraform apply -lock-timeout=10m tfplan

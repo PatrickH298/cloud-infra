@@ -1,7 +1,6 @@
 # NixOS on the cloud VMs
 
-The whole system of each VM that has moved from Debian and Ansible to NixOS,
-as a flake. Terraform installs it once, when it creates the VM
+The whole system of each VM, as a flake. Terraform installs it once, when it creates the VM
 ([`terraform/nixos.tf`](../terraform/nixos.tf)); after that the VM keeps itself
 at `main` of this repository. Nothing else changes a VM: no Ansible, no Pi.
 
@@ -21,16 +20,11 @@ to it. CI builds it first, so merge only once it has passed.
 | `tests/` | Each VM's configuration in a VM: the first boots, the secrets, the nightly run, the alerts |
 | `install.sh`, `start.sh` | What Terraform runs on a new VM |
 
-| VM | State |
-| --- | --- |
-| ip-valet (`bytebandit`) | On NixOS |
-| authentik | Written, not in use: Debian and Ansible still, until it is [moved](#moving-a-vm) |
-
-The ingress and authentik are copies of infra-ansible's
-`stacks/traefik-crowdsec` and `stacks/authentik`, which authentik's VM still
-runs from there: until it moves, change both. The ingress's documentation is
-still
-[there](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/traefik-crowdsec).
+The VMs are ip-valet (it calls itself `bytebandit`) and authentik. Both ran
+Debian until December 2026, managed by infra-ansible. The ingress's
+documentation is still
+[there](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/traefik-crowdsec);
+the copies of the stacks there run nowhere.
 
 ## How a VM runs
 
@@ -100,7 +94,7 @@ merge: the VM restarts the stack that uses it. After a change to `.sops.yaml`,
 
 ## Moving a VM
 
-From Debian and Ansible to NixOS, for authentik. ip-valet moved this way in
+How authentik moved from Debian and Ansible to NixOS, and ip-valet before it, in
 December 2026. Steps 1 to 4 change nothing that runs. **Step 5 takes the VM
 down**, for about ten minutes if all goes well, and with it every sign-in that
 goes through authentik; its data stays on the data disk throughout.

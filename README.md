@@ -189,7 +189,7 @@ everything on it will be deleted.
 - Merging to `main` here applies Terraform. A merge can rebuild a VM, whose
   services are down meanwhile. It also deploys to both VMs: whoever can push to
   `main` has root there. `main` is protected; keep it that way.
-- One update merges itself: Renovate's of `nixos/flake.lock`
+- One update merges itself: Renovate's daily one of `nixos/flake.lock`
   (`renovate.json`), for which Terraform does not apply. `main` asks for an
   approval that nobody is there to give, so the Renovate app is on the
   ruleset's bypass list, for pull requests only. GitHub then does not hold it

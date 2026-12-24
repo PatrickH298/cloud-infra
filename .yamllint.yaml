@@ -10,6 +10,9 @@ rules:
   document-start: disable
   line-length:
     max: 160
+    # A post-quantum age key is a line of about 2,000 characters.
+    ignore:
+      - nixos/.sops.yaml
   comments:
     min-spaces-from-content: 1
   # GitHub Actions uses `on:` as a key.

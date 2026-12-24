@@ -15,7 +15,9 @@ places:
 - **authentik runs Debian 13**, and everything on it is
   [infra-ansible](https://github.com/PatrickH298/infra-ansible)'s, run from Pi:
   users and SSH, Docker, updates and reboots, Borg backups of `/srv`, and the
-  stacks, which live in its `stacks/` directory. It is to move to NixOS too.
+  stacks, which live in its `stacks/` directory. Its NixOS system is ready in
+  `nixos/`, and not in use until it is
+  [moved](nixos/README.md#moving-a-vm).
 
 What this README says about infra-ansible, Pi and first boot is for a VM with
 `nixos = false` in `terraform/main.tf`: authentik.
@@ -54,7 +56,7 @@ sops encrypts ([Secrets](nixos/README.md#secrets)).
 | `host/first-boot.sh` | First boot of a VM: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else ([First boot](#first-boot)) | **rebuilds every Debian VM** |
 | `nixos/` | The NixOS VMs: their systems, stacks and encrypted secrets ([its README](nixos/README.md)) | **is deployed by every NixOS VM** a minute after a merge |
 | `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back; Nix for the workflows | — |
-| `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `nixos.yml` (builds and tests the NixOS VMs' systems), `ci.yml` (lint) | — |
+| `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `nixos.yml` (builds and tests the NixOS VMs' systems), `stacks.yml` (starts authentik's real images when they change), `ci.yml` (lint) | — |
 | `bootstrap/` | Record of the one-time AWS account setup (IAM roles) | — |
 
 ## The VMs
@@ -186,7 +188,7 @@ are as described in the setup document (Personal Cloud Infrastructure). Then:
 
    and commit `terraform/.terraform.lock.hcl`. Renovate keeps it current.
 4. **Required status checks** on `main` once the workflows have run once:
-   `plan`, `Lint`, `Build ip-valet` and `VM test`.
+   `plan`, `Lint`, `Build authentik`, `Build ip-valet` and `VM test`.
 
 The first merge to `main` then creates both VMs; then
 [set each up from Pi](#setup-from-pi). Running Terraform locally works too,

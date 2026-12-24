@@ -1,4 +1,4 @@
-# Stands in for ip-valet in tests/vm.nix: one service for each directory of
+# Stands in for ip-valet in tests/ip-valet.nix: one service for each directory of
 # secrets, as the user the real one runs as, healthy only once it can read its
 # own. The database keeps a file on the data disk.
 name: ip-valet

@@ -28,9 +28,14 @@ resource "terraform_data" "nixos_install" {
 
   lifecycle {
     precondition {
-      # Checked on the pull request, not found out with the VM gone.
-      condition     = !strcontains(file("${path.module}/../nixos/.sops.yaml"), "replace-me")
-      error_message = "nixos/.sops.yaml still has placeholders for keys: ${each.key} could not read its secrets (nixos/README.md, \"Moving a VM\")."
+      # Checked on the pull request, not found out with the VM gone. Until the
+      # VM has its key, .sops.yaml names a placeholder, which no secrets file
+      # is encrypted to.
+      condition = strcontains(
+        file("${path.module}/../nixos/secrets/${each.key}.yaml"),
+        "recipient: ${regex("&${each.key} (\\S+)", file("${path.module}/../nixos/.sops.yaml"))[0]}\n",
+      )
+      error_message = "nixos/secrets/${each.key}.yaml is not encrypted to ${each.key}'s key in nixos/.sops.yaml: the VM could not read its secrets (nixos/README.md, \"Moving a VM\")."
     }
   }
 }

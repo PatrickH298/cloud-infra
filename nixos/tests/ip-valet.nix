@@ -1,8 +1,6 @@
 # ip-valet's own configuration (hosts/ip-valet) in a VM, as it goes through a
-# rebuild: a first boot without its data disk, then one with it. What stands
-# in for the outside: small stacks under the real ones' names, an empty disk,
-# secrets made for the test, a Borg repository on the VM, and a web server
-# that writes down what healthchecks.io and Pushover would get.
+# rebuild: a first boot without its data disk, then one with it. machine.nix
+# has what stands in for the outside.
 #
 # - Without the data disk, the VM boots, SSH answers, and nothing starts that
 #   would write state to the system disk.
@@ -14,126 +12,20 @@
 # - comin waits meanwhile, and a pause made by hand outlasts the run.
 # - A new kernel makes it reboot, and the stacks come back.
 {
-  name = "vm";
+  name = "ip-valet";
 
   nodes.machine =
+    { lib, ... }:
     {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
-    let
-      secrets =
-        pkgs.runCommand "test-secrets"
-          {
-            nativeBuildInputs = [
-              pkgs.age
-              pkgs.sops
-            ];
-            plain = builtins.toJSON (
-              lib.mapAttrs (_: _: "test") config.sops.secrets
-              // {
-                ipvalet-postgres-password = "test-postgres";
-                heartbeat-url = "http://127.0.0.1:8080/heartbeat";
-                pushover-e2ee-key = lib.strings.replicate 64 "a";
-              }
-            );
-          }
-          ''
-            mkdir $out
-            # Post-quantum, as the real one.
-            age-keygen -pq -o $out/age.key
-            echo "$plain" > plain.json
-            sops encrypt --age "$(age-keygen -y $out/age.key)" --output-type yaml plain.json > $out/secrets.yaml
-          '';
-      image = pkgs.dockerTools.buildImage {
-        name = "stack-test";
-        tag = "latest";
-        copyToRoot = [ pkgs.busybox ];
-      };
-      # Answers every request with Pushover's "status 1", and writes each one
-      # down.
-      standIn = pkgs.writers.writePython3 "stand-in" { } ''
-        from http.server import BaseHTTPRequestHandler, HTTPServer
-
-
-        class Handler(BaseHTTPRequestHandler):
-            def answer(self):
-                length = int(self.headers.get("Content-Length") or 0)
-                body = self.rfile.read(length).decode()
-                with open("/var/log/stand-in.log", "a") as log:
-                    log.write(f"{self.command} {self.path} {body}\n")
-                self.send_response(200)
-                self.end_headers()
-                self.wfile.write(b'{"status": 1}')
-
-            do_GET = do_POST = answer
-
-
-        HTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
-      '';
-    in
-    {
-      imports = [ ../hosts/ip-valet ];
-
-      virtualisation = {
-        memorySize = 2048;
-        emptyDiskImages = [ 1024 ];
-        # Only the interface the VM reaches the outside with, as on Lightsail.
-        vlans = [ ];
-        fileSystems = import ../modules/data-disk-mounts.nix;
-      };
-
-      sops.defaultSopsFile = lib.mkForce "${secrets}/secrets.yaml";
-      # It is checked at evaluation, before the test's file is built.
-      sops.validateSopsFiles = false;
-      environment.etc."test/age.key".source = "${secrets}/age.key";
-
-      cloud.stacks.ingress = {
-        src = lib.mkForce ./stacks/ingress;
-        files = lib.mkForce { };
-        env = lib.mkForce "";
-      };
+      imports = [
+        ../hosts/ip-valet
+        ./machine.nix
+      ];
       cloud.stacks.ip-valet.src = lib.mkForce ./stacks/ip-valet;
-      # There is no registry to pull from.
-      systemd.services.load-test-image = {
-        requires = [ "docker.service" ];
-        after = [ "docker.service" ];
-        requiredBy = [ "stack-ingress.service" ];
-        before = [ "stack-ingress.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script = "${lib.getExe config.virtualisation.docker.package} load -i ${image}";
-      };
-
-      cloud.nightly = {
-        repo = lib.mkForce "/var/lib/borg-repo";
-        keepLast = 2;
-      };
-      cloud.alerts.pushoverApi = "http://127.0.0.1:8080/pushover";
-      systemd.services.stand-in = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = standIn;
-      };
+      test.secrets.ipvalet-postgres-password = "test-postgres";
     };
 
-  testScript = ''
-    def containers():
-        """Each container's id, by project and service."""
-        out = machine.succeed(
-            "docker ps --format '{{.Label \"com.docker.compose.project\"}}/{{.Label \"com.docker.compose.service\"}} {{.ID}}'"
-        )
-        return dict(line.split() for line in out.splitlines())
-
-    def archives():
-        return machine.succeed("borg-run list --short").split()
-
-    def pushes():
-        return int(machine.succeed("grep -c 'POST /pushover .*encrypted=1' /var/log/stand-in.log || true"))
-
+  testScript = builtins.readFile ./helpers.py + ''
     def monotonic(unit, prop):
         return int(machine.succeed(f"systemctl show -p {prop} --value {unit}"))
 
@@ -150,16 +42,7 @@
         machine.succeed("test -z \"$(find /srv /var/lib/docker/volumes -type f)\"")
 
     with subtest("Attach the data disk of a VM that ran before, and reboot"):
-        machine.succeed(
-            "mkfs.ext4 -q -L srv-data /dev/vdb",
-            "mkdir -p /mnt",
-            "mount /dev/vdb /mnt",
-            "install -d -m 0700 /mnt/secrets",
-            "install -m 0400 /etc/test/age.key /mnt/secrets/age.key",
-            "install -d -o 65532 /mnt/docker/volumes/ingress_state/_data",
-            "touch /mnt/docker/volumes/ingress_state/_data/from-before",
-            "umount /mnt",
-        )
+        attach_data_disk()
         machine.reboot()
 
     with subtest("The stacks start, in order"):

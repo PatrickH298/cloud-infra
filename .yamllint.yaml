@@ -3,6 +3,8 @@ extends: default
 ignore:
   # Written by sops.
   - nixos/secrets/
+  # Vendored from the CrowdSec hub (SHA256SUMS there).
+  - nixos/stacks/authentik/ingress/crowdsec/
   # A Go template that Traefik renders to YAML.
   - nixos/stacks/ingress/traefik/dynamic/mtls.yaml
 

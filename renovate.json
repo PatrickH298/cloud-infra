@@ -55,14 +55,14 @@
       "commitMessageSuffix": "({{parentDir}})"
     },
     {
-      "description": "Postgres never jumps a major version: that needs a dump and restore (nixos/stacks/ip-valet/README.md)",
+      "description": "Postgres never jumps a major version: that needs a dump and restore (the stacks' READMEs)",
       "matchPackageNames": ["postgres", "docker.io/library/postgres"],
       "matchUpdateTypes": ["major"],
       "enabled": false
     },
     {
-      "description": "authentik's outpost: patches for the running release line apart from the next line. It must never be newer than the server (infra-ansible's stacks/authentik): merge the server's update first",
-      "matchPackageNames": ["ghcr.io/goauthentik/proxy"],
+      "description": "authentik and its outpost: patches for the running release line apart from the next line. An outpost must never be newer than the server: merge the server's update first",
+      "matchPackageNames": ["ghcr.io/goauthentik/server", "ghcr.io/goauthentik/proxy"],
       "separateMinorPatch": true
     },
     {

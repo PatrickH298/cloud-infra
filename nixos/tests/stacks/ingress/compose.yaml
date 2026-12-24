@@ -1,4 +1,4 @@
-# Stands in for the ingress in tests/vm.nix: a network another stack joins, a
+# Stands in for the ingress in the VM tests: a network another stack joins, a
 # named volume, and a secret as the real one gets it. It turns healthy only
 # once it can read both.
 name: ingress

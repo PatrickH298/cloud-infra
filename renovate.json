@@ -28,7 +28,7 @@
   "nix": {
     "enabled": true,
     "lockFileMaintenance": {
-      "schedule": ["* 8-12 * * *"],
+      "schedule": ["after 6:30am and before 11:30am"],
       "automerge": true
     }
   },

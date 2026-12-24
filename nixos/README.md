@@ -38,7 +38,7 @@ Debian until December 2026, managed by Ansible.
   daily `flake.lock` update merges itself.
   - Once a day, if any flake input has moved, one pull request moves them all
     in `flake.lock`: NixOS's updates come that way. Renovate opens it between
-    08:00 and 13:00 New York time, and merges it as soon as every CI check has
+    06:30 and 11:30 New York time, and merges it as soon as every CI check has
     passed, whatever the time. The merge applies no Terraform.
   - It opens in the morning to stay clear of the nightly runs. A run pauses
     comin, but that does not stop a switch already under way, which would

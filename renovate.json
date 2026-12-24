@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Nothing merges itself: merging to main applies Terraform, a changed host script rebuilds the VMs, and the NixOS VMs deploy main within a minute. Every update waits for review.",
+  "description": "Nothing merges itself: merging to main applies Terraform, and the VMs deploy main within a minute. Every update waits for review.",
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests"

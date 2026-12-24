@@ -3,7 +3,7 @@
 Terraform for two VMs on Amazon Lightsail (us-east-2): one runs
 [authentik](nixos/stacks/authentik/README.md), the other
 [ip-valet](nixos/stacks/ip-valet/README.md), each
-behind the [Traefik + CrowdSec ingress](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/traefik-crowdsec).
+behind the [Traefik + CrowdSec ingress](nixos/docs/ingress.md).
 
 Terraform builds the VMs, their data disks, static IPv4 addresses, firewalls
 and Cloudflare records from this repository. Nothing on a VM needs to survive
@@ -12,9 +12,8 @@ a rebuild except its data disk.
 Both run NixOS. Their whole systems, stacks included, are in
 [`nixos/`](nixos/README.md) here: Terraform installs a VM's once, and the VM
 then follows `main` by itself. Until December 2026 they ran Debian, set up and
-maintained from Pi by
-[infra-ansible](https://github.com/PatrickH298/infra-ansible). That is still
-possible, as the way back ([A Debian VM](#a-debian-vm)).
+maintained by Ansible ([infra-ansible](https://github.com/PatrickH298/infra-ansible));
+Git history has how.
 
 **This repository is public.** So is every Actions log, Terraform plans
 included. No secret ever goes into code, variables, `user_data` or a log.
@@ -37,7 +36,6 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 | Path | What it is | A change here... |
 | --- | --- | --- |
 | `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records ([The VMs](#the-vms)) | is applied when merged |
-| `host/first-boot.sh` | First boot of a Debian VM: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else ([First boot](#first-boot)) | rebuilds every Debian VM: none today |
 | `nixos/` | The VMs' systems, stacks and encrypted secrets ([its README](nixos/README.md)) | **is deployed by the VMs** a minute after a merge |
 | `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back; Nix for the workflows | — |
 | `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `nixos.yml` (builds and tests the VMs' systems), `stacks.yml` (starts the stacks' real images when they change), `ci.yml` (lint) | — |
@@ -47,7 +45,6 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 
 | | authentik | ip-valet |
 | --- | --- | --- |
-| System | NixOS, from [`nixos/`](nixos/README.md) | NixOS, from [`nixos/`](nixos/README.md) |
 | Host name | `authentik` | `bytebandit` |
 | Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month |
 | Data disk at `/srv` | 16 GB | 16 GB |
@@ -72,8 +69,9 @@ disk and waits for its ingress to answer. Nothing is left to do by hand
 
 ### What rebuilds a VM, and what does not
 
-A changed `user_data` replaces the instance: Terraform stops it, detaches the
-data disk, creates a new instance and attaches the disk to it. The static
+A changed `user_data`, which carries the VM's `generation`, replaces the
+instance: Terraform stops it, detaches the data disk, creates a new instance,
+installs NixOS on it and attaches the disk to it. The static
 IPv4 address stays; the IPv6 address changes and the AAAA records follow in
 the same apply. The stacks come back from the data disk with their state.
 
@@ -90,62 +88,13 @@ creates what the first one removed. Re-run the apply job on `main`.
 
 | Rebuilds | Does not rebuild |
 | --- | --- |
-| `generation`, `bundle_id`, `nixos` of a VM | Anything in `nixos/`: the VMs deploy it themselves |
+| `generation`, `bundle_id` of a VM | Anything in `nixos/`: the VMs deploy it themselves |
 | `blueprint_id` (both VMs) | Keys in ssh-pubkeys: they come with `nixos/flake.lock` |
-| `host/first-boot.sh` (Debian VMs) | |
 | | `disk_size_gb` cannot change on an existing disk |
 
 The plan shows `forces replacement` on `aws_lightsail_instance` when a merge
 would rebuild a VM, and replaces that VM's disk and static IP attachments and
 its public ports with it.
-
-### A Debian VM
-
-With `nixos = false` in `terraform/main.tf`, a VM is plain Debian 13, and
-infra-ansible on Pi does the rest. No VM is one today. It is the way back from
-NixOS, until both moves have settled
-([Moving a VM](nixos/README.md#moving-a-vm)).
-
-#### First boot
-
-Terraform passes `host/first-boot.sh` as the instance's `user_data`,
-compressed into the single line Lightsail accepts. cloud-init runs it once.
-It creates two users, with no password and passwordless sudo:
-
-- `admin` (uid 1500), with the keys in ssh-pubkeys' `current-workstations/`.
-  Debian's image creates it as uid 1000, which is authentik's: it moves to
-  1500, so no container's uid maps to an account with sudo.
-- `ansible` (uid 1501), with Pi's key from `automation/`.
-
-sshd then accepts keys only, for those two users only, and ignores
-Lightsail's default key and browser-SSH certificate authority. Nothing else
-is set up: no Docker, no stacks.
-
-It reads and checks every key before it changes anything. If ssh-pubkeys is
-unreachable or a folder has no key, the VM stays as Lightsail made it, and
-`/var/log/first-boot.log` says why.
-
-#### Setup from Pi
-
-After an apply that creates or rebuilds a VM, on Pi:
-
-```bash
-infra-run setup authentik
-```
-
-It accepts the VM's new host key, mounts the data disk
-(formatting it only if blank), installs Docker, applies every update and
-starts the stacks, waiting until each is healthy (infra-ansible's README, "A
-new or rebuilt cloud VM"). The VM's services are down from the apply until
-then: merge a rebuild only when you can run it right away.
-
-A new VM, with a new data disk, needs its entries in infra-private's vault
-first: its template there lists them
-(`inventory/host_vars/<name>/vault.yml.example`).
-
-From then on, Pi's daily run maintains the VM: updates and reboots, Borg
-backups of `/srv` with the apps stopped, and the stacks from their
-repositories.
 
 ## Setting up
 

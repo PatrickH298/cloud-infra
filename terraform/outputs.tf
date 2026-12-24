@@ -13,8 +13,3 @@ output "dns_records" {
   description = "The records Terraform manages, and where they point."
   value       = { for key, r in cloudflare_dns_record.vm : key => r.content }
 }
-
-output "first_boot_sha256" {
-  description = "Hash of host/first-boot.sh, the script in user_data: a change here rebuilds the VMs."
-  value       = filesha256("${path.module}/../host/first-boot.sh")
-}

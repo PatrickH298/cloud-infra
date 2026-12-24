@@ -3,7 +3,7 @@
 The [ip-valet](https://github.com/PatrickH298/ip-valet) stack for the ip-valet
 VM: the API server, the SSO web client (sso-web), PostgreSQL, and an
 [authentik](https://goauthentik.io/) proxy outpost, behind the
-[Traefik + CrowdSec ingress](../ingress). authentik itself runs on its own VM,
+[Traefik + CrowdSec ingress](../../docs/ingress.md). authentik itself runs on its own VM,
 at <https://auth.holderhub.net>.
 
 `compose.yml` is what the VM runs: merging a change to it deploys it. How
@@ -308,7 +308,7 @@ may do. A certificate cannot be revoked (Traefik checks no revocation lists),
 so keep them short-lived; a key can be revoked on its own, in the dashboard.
 
 The CA and certificates are made exactly as in the ingress stack's
-[operations guide](https://github.com/PatrickH298/infra-ansible/blob/main/stacks/traefik-crowdsec/docs/operations.md#client-certificate-mtls-endpoints),
+[operations guide](../../docs/operations.md#client-certificate-mtls-endpoints),
 with the endpoint name `ipvalet`:
 
 1. **The CA**, on your own machine, never on a VM: `ipvalet-ca.key` (keep it

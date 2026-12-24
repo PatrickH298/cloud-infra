@@ -8,6 +8,7 @@
 # - A switch that changes the stack's files reloads the unit instead: the
 #   same `up` without --force-recreate, so Compose recreates only the
 #   containers whose configuration changed.
+# - A restart of Docker (its update) restarts every stack.
 # - Stop: `docker compose stop`. Not `down`: the networks a stack creates stay
 #   for the stacks that join them.
 #
@@ -218,9 +219,12 @@ in
       lib.nameValuePair "stack-${name}" {
         description = "Compose stack ${name}";
         wantedBy = [ "multi-user.target" ];
-        # Wants, never Requires: a restart of Docker (its update), which
-        # live-restore lets the containers ride out, must not restart every
-        # stack, nor a restart of one stack the stacks after it.
+        # An update of Docker restarts every stack, so that no container goes
+        # on under the Docker that started it: they stop, Docker restarts,
+        # they start, in their order.
+        partOf = [ "docker.service" ];
+        # Wants, never Requires: a restart of one stack must not restart the
+        # stacks after it.
         wants = [
           "docker.service"
           "network-online.target"

@@ -71,6 +71,12 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "The daily flake.lock update first: Renovate opens 2 pull requests an hour and keeps 10 open at most, and other updates waiting for a review must not hold it up",
+      "matchManagers": ["nix"],
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "prPriority": 10
+    },
+    {
       "description": "A flake input's new branch changes flake.nix, and its pull request may not lock it: CI refuses a flake.lock that does not match flake.nix",
       "matchFileNames": ["nixos/flake.nix"],
       "matchUpdateTypes": ["major", "minor", "patch"],

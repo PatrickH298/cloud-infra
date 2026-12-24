@@ -1,6 +1,6 @@
-# The VMs. What runs on each is not here: with nixos = false infra-ansible
-# sets the VM up and runs its stacks (README.md, "How a VM is set up"), with
-# nixos = true the VM runs NixOS from this repository (nixos/README.md).
+# The VMs. What runs on each is not here: with nixos = true, both today, the VM
+# runs NixOS from this repository (nixos/README.md). With nixos = false it is a
+# Debian VM, which infra-ansible sets up (README.md, "A Debian VM").
 
 locals {
   aws_region        = "us-east-2"
@@ -24,7 +24,7 @@ locals {
       # Bump to rebuild this VM from scratch (README.md, "Rebuilding a VM").
       generation = 1
       # Changing it rebuilds the VM (nixos/README.md, "Moving a VM").
-      nixos = false
+      nixos = true
       # 2 vCPU, 4 GB RAM, 80 GB system disk, $24/month. The plan workflow
       # checks the ID. Changing it replaces the VM.
       bundle_id = "medium_3_0"
@@ -37,7 +37,7 @@ locals {
     }
 
     ip-valet = {
-      # infra-ansible calls this VM "bytebandit". The key stays "ip-valet":
+      # The VM's own name is "bytebandit". The key stays "ip-valet":
       # Lightsail names the VM, its disk and its address after it, so
       # renaming it would replace all three.
       generation = 1

@@ -1,0 +1,50 @@
+# Stands in for ip-valet in tests/vm.nix: one service for each directory of
+# secrets, as the user the real one runs as, healthy only once it can read its
+# own. The database keeps a file on the data disk.
+name: ip-valet
+
+x-service: &service
+  image: stack-test:latest
+  command: ["sleep", "infinity"]
+  init: true
+  restart: unless-stopped
+  networks: [shared]
+
+services:
+  postgres:
+    <<: *service
+    user: "70:70"
+    healthcheck:
+      test: ["CMD", "grep", "-qx", "test-postgres", "/run/secrets/password"]
+      interval: 2s
+    volumes:
+      - /srv/secrets/ip-valet/postgres:/run/secrets:ro
+      - /srv/ip-valet/postgres:/data
+  api:
+    <<: *service
+    user: "65532:65532"
+    healthcheck:
+      test: ["CMD", "grep", "-qxF", "postgres://ipvalet:test-postgres@postgres:5432/ipvalet?sslmode=disable", "/run/secrets/database-url"]
+      interval: 2s
+    volumes:
+      - /srv/secrets/ip-valet/api:/run/secrets:ro
+  sso-web:
+    <<: *service
+    user: "65532:65532"
+    healthcheck:
+      test: ["CMD", "grep", "-qx", "test", "/run/secrets/api-key", "/run/secrets/oidc-client-secret"]
+      interval: 2s
+    volumes:
+      - /srv/secrets/ip-valet/sso-web:/run/secrets:ro
+  outpost:
+    <<: *service
+    user: "1000:1000"
+    healthcheck:
+      test: ["CMD", "grep", "-qx", "test", "/run/secrets/token"]
+      interval: 2s
+    volumes:
+      - /srv/secrets/ip-valet/outpost:/run/secrets:ro
+
+networks:
+  shared:
+    external: true

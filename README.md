@@ -12,6 +12,13 @@ users and SSH, Docker, updates and reboots, Borg backups of `/srv`, and the
 stacks, which live in its `stacks/` directory. Nothing on a VM needs to
 survive a rebuild except its data disk.
 
+**Moving to NixOS, without Ansible.** Each VM's whole system is to come from
+[`nixos/`](nixos/README.md) here: Terraform installs it, and the VM then
+follows `main` by itself. ip-valet's is written, and waits for the move
+([Moving a VM](nixos/README.md#moving-a-vm)); authentik's comes after it. What
+this README says about infra-ansible, Pi and first boot is for a VM with
+`nixos = false` in `terraform/main.tf`, both of them today.
+
 Until December 2026, each VM set itself up (host-bootstrap) and deployed its
 own stacks (stack-sync). Both moved to infra-ansible; Git history has the old
 system.
@@ -19,7 +26,8 @@ system.
 **This repository is public.** So is every Actions log, Terraform plans
 included. No secret ever goes into code, variables, `user_data` or a log.
 The VMs' secrets are in infra-private's vault, and infra-ansible writes them
-to `/srv/secrets` on the data disk.
+to `/srv/secrets` on the data disk. The one exception is `nixos/secrets/`,
+which sops encrypts ([Secrets](nixos/README.md#secrets)).
 
 ```
  GitHub                                      AWS Lightsail, us-east-2
@@ -42,8 +50,9 @@ to `/srv/secrets` on the data disk.
 | --- | --- | --- |
 | `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records ([The VMs](#the-vms)) | is applied when merged |
 | `host/first-boot.sh` | First boot of a VM: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else ([First boot](#first-boot)) | **rebuilds every VM** |
-| `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back | — |
-| `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `ci.yml` (lint) | — |
+| `nixos/` | The NixOS VMs: their systems, stacks and encrypted secrets ([its README](nixos/README.md)) | **is deployed by every NixOS VM** a minute after a merge |
+| `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back; Nix for the workflows | — |
+| `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `nixos.yml` (builds and tests the NixOS VMs' systems), `ci.yml` (lint) | — |
 | `bootstrap/` | Record of the one-time AWS account setup (IAM roles) | — |
 
 ## The VMs
@@ -131,7 +140,7 @@ creates what the first one removed. Re-run the apply job on `main`.
 | Rebuilds | Does not rebuild |
 | --- | --- |
 | `host/first-boot.sh` (both VMs) | Keys in ssh-pubkeys: read at first boot, then kept by infra-ansible |
-| `generation`, `bundle_id` of a VM; `blueprint_id` (both) | Stacks, settings and secrets: all infra-ansible's |
+| `generation`, `bundle_id`, `nixos` of a VM; `blueprint_id` (both) | Stacks, settings and secrets: all infra-ansible's |
 | | `disk_size_gb` cannot change on an existing disk |
 
 The plan shows `forces replacement` on `aws_lightsail_instance` when a merge
@@ -170,8 +179,8 @@ are as described in the setup document (Personal Cloud Infrastructure). Then:
    ```
 
    and commit `terraform/.terraform.lock.hcl`. Renovate keeps it current.
-4. **Required status checks** on `main` once both workflows have run once:
-   `plan` and `Lint`.
+4. **Required status checks** on `main` once the workflows have run once:
+   `plan`, `Lint`, `Build ip-valet` and `VM test`.
 
 The first merge to `main` then creates both VMs; then
 [set each up from Pi](#setup-from-pi). Running Terraform locally works too,
@@ -232,7 +241,8 @@ everything on it will be deleted.
 ## Security notes
 
 - Merging to `main` here applies Terraform. A merge can rebuild a VM, whose
-  services are then down until Pi's setup run. `main` is protected; keep it
+  services are then down until Pi's setup run. It also deploys to every NixOS
+  VM: whoever can push to `main` has root there. `main` is protected; keep it
   that way. No update merges itself (`renovate.json`).
 - Plans run only for branches of this repository, never forks, with a role
   that can read Lightsail and the state but change nothing (and cannot fetch

@@ -244,9 +244,9 @@ no secret, and costs $12/month, billed by the hour, while it exists.
 The install runs once per instance. If it fails, the next apply tries it
 again, which only works while the VM still runs Debian.
 
-To end the test, remove `terraform/nixos-test.tf`, `nixos-test/`, this
-section, and the steps marked temporary in `.github/workflows/`: the apply
-deletes the VM.
+To end the test, remove `terraform/nixos-test.tf`, `nixos-test/`,
+`ci/install-nix.sh`, this section, and the steps marked temporary in
+`.github/workflows/`: the apply deletes the VM.
 
 ## Security notes
 

@@ -1,7 +1,7 @@
 # authentik
 
 The [authentik](https://goauthentik.io/) stack for the authentik VM: server,
-worker and PostgreSQL, behind the [Traefik + CrowdSec ingress](../../docs/ingress.md), at
+worker and PostgreSQL, behind the [Traefik + CrowdSec ingress](../ingress), at
 **<https://auth.holderhub.net>**.
 
 `compose.yml` is what the VM runs: merging a change to it deploys it. How

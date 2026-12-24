@@ -1,0 +1,65 @@
+{
+  "nodes": {
+    "disko": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797949780,
+        "narHash": "sha256-XwF3dhY89Ztg4EbR8qpMmMKSh+DkQxdv7xvbB/QtM/w=",
+        "owner": "nix-community",
+        "repo": "disko",
+        "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "disko",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1797808816,
+        "narHash": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "disko": "disko",
+        "nixpkgs": "nixpkgs",
+        "ssh-pubkeys": "ssh-pubkeys"
+      }
+    },
+    "ssh-pubkeys": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797817938,
+        "narHash": "sha256-SSSaFQ62/y6yhLw5xuNUoTkvhlamqtgI336+xFjx858=",
+        "owner": "PatrickH298",
+        "repo": "ssh-pubkeys",
+        "rev": "f7078623b2084232ed75b7bbf1bfab77ba633d7a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "PatrickH298",
+        "repo": "ssh-pubkeys",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

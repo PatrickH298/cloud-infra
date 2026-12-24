@@ -6,6 +6,8 @@
 #   would write state to the system disk.
 # - With it, the stacks start in order, each container reading its secrets as
 #   the user it runs as, and Docker's volumes are the disk's.
+# - An update of Docker, which merges and deploys at any hour, leaves the
+#   containers running.
 # - The nightly run stops the stacks, backs /srv up and starts them again. If
 #   the backup fails it does the same, says so (encrypted), and keeps its
 #   hands off the archives.
@@ -84,6 +86,14 @@
 
     with subtest("The heartbeat pings"):
         machine.succeed("systemctl start heartbeat.service", "grep -q 'GET /heartbeat ' /var/log/stand-in.log")
+
+    with subtest("An update of Docker leaves the containers running"):
+        before = containers()
+        # What a switch does for it: the daemon restarts, and the stacks, whose
+        # units name Docker's package, reload.
+        machine.succeed("systemctl restart docker.service")
+        machine.succeed("systemctl reload stack-ingress.service stack-ip-valet.service")
+        assert containers() == before, (before, containers())
 
     with subtest("The nightly run fails without a repository, and the stacks come back"):
         machine.wait_until_succeeds("comin status")

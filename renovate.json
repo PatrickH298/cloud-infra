@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "NixOS and the other flake inputs move together, in one flake.lock update a day. It merges itself overnight once CI passes, so that the VMs switch at night, before their nightly runs. Terraform does not apply for it (.github/workflows/terraform.yml).",
+    "NixOS and the other flake inputs move together, in one flake.lock update a day, if any of them has moved. It opens in the morning and merges itself as soon as CI passes, so the VMs switch long before their nightly runs, whose pause does not stop a deployment already under way. Renovate runs about every 4 hours: the 5 hours in which it may open the update hold at least one run. Terraform does not apply for it (.github/workflows/terraform.yml).",
     "Nothing else merges itself: merging to main applies Terraform, and the VMs deploy main within a minute. Every other update waits for review.",
     "Updates wait 3 days after their release. One whose source gives no release date (any image that is not on Docker Hub, a git branch such as NixOS's next release) is proposed at once rather than held back for good.",
     "ignorePaths replaces the presets' list, which skips every tests directory: the ingress's test application is pinned like the stacks. The stand-in stacks' image is built by the VM test and is in no registry.",
@@ -28,9 +28,8 @@
   "nix": {
     "enabled": true,
     "lockFileMaintenance": {
-      "schedule": ["* 6-21 * * *"],
-      "automerge": true,
-      "automergeSchedule": ["* 22-23,0-2 * * *"]
+      "schedule": ["* 8-12 * * *"],
+      "automerge": true
     }
   },
   "lockFileMaintenance": {

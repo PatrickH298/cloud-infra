@@ -36,12 +36,16 @@ Debian until December 2026, managed by Ansible.
   04:30, so it is back up when ip-valet starts.
 - **Updates** come from Renovate (`renovate.json`) as pull requests. Only the
   daily `flake.lock` update merges itself.
-  - Every day, one pull request moves every flake input in `flake.lock`:
-    NixOS's updates come that way. Renovate merges it between 22:00 and 03:00
-    New York time, once every CI check has passed, so the VMs switch at night,
-    and a new kernel gets its reboot from that night's run. Renovate runs
-    about every 4 hours, so the window holds at least one run. The merge
-    applies no Terraform.
+  - Once a day, if any flake input has moved, one pull request moves them all
+    in `flake.lock`: NixOS's updates come that way. Renovate opens it between
+    08:00 and 13:00 New York time, and merges it as soon as every CI check has
+    passed, whatever the time. The merge applies no Terraform.
+  - It opens in the morning to stay clear of the nightly runs. A run pauses
+    comin, but that does not stop a switch already under way, which would
+    start the stacks in the middle of the backup.
+  - A switch leaves the containers running, also when it restarts Docker
+    (`live-restore`). Only a new Compose may recreate them. A new kernel waits
+    for the nightly run's reboot.
   - Each image has its own pull request, for you to merge.
   - NixOS's next release (`nixos-27.05`) waits on the Dependency Dashboard
     issue until you tick it there. Its pull request may come without the

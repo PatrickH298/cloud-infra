@@ -86,10 +86,12 @@ in
       env = lib.mkForce "";
     };
     # There is no registry to pull from.
+    # Wants, not Requires, as the stacks do: a restart of Docker must not
+    # restart it, and the stacks with it.
     systemd.services.load-test-image = {
-      requires = [ "docker.service" ];
+      wants = [ "docker.service" ];
       after = [ "docker.service" ];
-      requiredBy = [ "stack-ingress.service" ];
+      wantedBy = [ "stack-ingress.service" ];
       before = [ "stack-ingress.service" ];
       serviceConfig = {
         Type = "oneshot";

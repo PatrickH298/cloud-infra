@@ -12,14 +12,24 @@ set -euo pipefail
 vm=${1:?usage: start.sh <VM> <IPv4 address>}
 ip=${2:?usage: start.sh <VM> <IPv4 address>}
 
+# Port 80, where Traefik answers any request with a redirect to HTTPS. On 443
+# it refuses a connection that does not name one of its sites (sniStrict).
+answers() { curl -s -o /dev/null --max-time 10 "http://$ip/"; }
+
+# The ingress runs only with the data disk mounted. If it answers, the VM came
+# up with its disk, or this is an apply after one that failed: a reboot would
+# only take it down.
+if answers; then
+  echo "=== $vm's ingress answers already: no reboot"
+  exit 0
+fi
+
 echo "=== rebooting $vm"
 aws lightsail reboot-instance --instance-name "$vm" --query 'operations[].status' --output text
 
-# Traefik answers 404 by itself once it is up: any answer will do. -k: the
-# certificate is not for an address.
 echo "=== waiting for $vm's ingress at $ip"
 deadline=$((SECONDS + 1200))
-until curl -ks -o /dev/null --max-time 10 "https://$ip/"; do
+until answers; do
   if ((SECONDS >= deadline)); then
     echo "::error::$vm's ingress does not answer after 20 minutes. Log in with ssh admin@$ip and look at systemctl --failed."
     exit 1

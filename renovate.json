@@ -1,11 +1,21 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Nothing merges itself: merging to main applies Terraform, and the VMs deploy main within a minute. Every update waits for review.",
+  "description": [
+    "Nothing merges itself: merging to main applies Terraform, and the VMs deploy main within a minute. Every update waits for review.",
+    "Updates wait 3 days after their release. One whose source gives no release date (any image that is not on Docker Hub) is proposed at once rather than held back for good.",
+    "NixOS and the other flake inputs move together, in one weekly flake.lock update.",
+    "ignorePaths replaces the presets' list, which skips every tests directory: the ingress's test application is pinned like the stacks. The stand-in stacks' image is built by the VM test and is in no registry.",
+    "By hand: CrowdSec's files for authentik (nixos/stacks/authentik/ingress/crowdsec), whose README says how."
+  ],
   "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigests"
+    "config:best-practices"
   ],
   "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "internalChecksFilter": "strict",
+  "automerge": false,
+  "ignorePaths": ["nixos/tests/stacks/**"],
   "pip_requirements": {
     "enabled": false
   },
@@ -19,15 +29,25 @@
     "enabled": true,
     "schedule": ["before 6am on monday"]
   },
+  "customDatasources": {
+    "nix-latest": {
+      "description": "Nix's latest release: its install script names the version and the hash of each platform's tarball, which no index of releases does",
+      "defaultRegistryUrlTemplate": "https://channels.nixos.org/nix-latest/install",
+      "format": "plain",
+      "transformTemplates": [
+        "($script := $join(releases.version, '\\n'); {'releases': [{'version': $match($script, /nix-([0-9.]+)-x86_64-linux\\.tar\\.xz/)[0].groups[0], 'digest': $match($script, /hash=([0-9a-f]{64})\\npath=[^\\n]*-x86_64-linux\\.tar\\.xz/)[0].groups[0]}], 'sourceUrl': 'https://github.com/NixOS/nix'})"
+      ]
+    }
+  },
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The Terraform version setup-terraform installs in the workflows",
-      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
-      "matchStrings": ["terraform_version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
-      "depNameTemplate": "hashicorp/terraform",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)$"
+      "description": "The Nix that CI installs: its version and its tarball's hash. While an update waits, Renovate warns that it could not determine a digest: that is the current version's, as the install script names only the latest",
+      "managerFilePatterns": ["/^ci/install-nix\\.sh$/"],
+      "matchStrings": ["version=(?<currentValue>[0-9.]+)\\nsha256=(?<currentDigest>[0-9a-f]{64})\\n"],
+      "depNameTemplate": "nix",
+      "datasourceTemplate": "custom.nix-latest",
+      "versioningTemplate": "semver"
     },
     {
       "customType": "regex",
@@ -38,18 +58,27 @@
   ],
   "packageRules": [
     {
-      "description": "CI-only tooling cannot affect the VMs: one grouped pull request",
-      "matchManagers": ["github-actions", "pip-compile"],
+      "description": "Major updates are only proposed once approved on the dependency dashboard",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "What only CI runs, the ingress's test application included: one grouped pull request",
+      "matchFileNames": [".github/workflows/**", "ci/**", "nixos/tests/**"],
       "groupName": "CI tooling"
     },
     {
-      "description": "Terraform and its providers together",
-      "matchManagers": ["terraform", "custom.regex"],
-      "matchFileNames": ["terraform/**", ".github/workflows/**"],
+      "description": "Terraform's providers",
+      "matchManagers": ["terraform"],
       "groupName": "Terraform"
     },
     {
-      "description": "One pull request per stack: the stack's directory in the branch name and the commit message",
+      "description": "Terraform itself, in the workflows, with its providers: it is what applies them",
+      "matchPackageNames": ["hashicorp/terraform"],
+      "groupName": "Terraform"
+    },
+    {
+      "description": "Each stack's updates apart, with its directory in the branch name and the commit message: an image that two stacks use gets a pull request for each",
       "matchFileNames": ["nixos/stacks/**"],
       "additionalBranchPrefix": "{{parentDir}}-",
       "commitMessageSuffix": "({{parentDir}})"

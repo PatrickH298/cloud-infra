@@ -1,23 +1,24 @@
 # cloud-infra
 
-Terraform for two Debian 13 VMs on Amazon Lightsail (us-east-2): one runs
+Terraform for two VMs on Amazon Lightsail (us-east-2): one runs
 [authentik](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/authentik), the other
-[ip-valet](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/ip-valet), each
+[ip-valet](nixos/stacks/ip-valet/README.md), each
 behind the [Traefik + CrowdSec ingress](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/traefik-crowdsec).
 
 Terraform builds the VMs, their data disks, static IPv4 addresses, firewalls
-and Cloudflare records from this repository. Everything on the VMs is
-[infra-ansible](https://github.com/PatrickH298/infra-ansible)'s, run from Pi:
-users and SSH, Docker, updates and reboots, Borg backups of `/srv`, and the
-stacks, which live in its `stacks/` directory. Nothing on a VM needs to
-survive a rebuild except its data disk.
+and Cloudflare records from this repository. Nothing on a VM needs to survive
+a rebuild except its data disk. What runs on each comes from one of two
+places:
 
-**Moving to NixOS, without Ansible.** Each VM's whole system is to come from
-[`nixos/`](nixos/README.md) here: Terraform installs it, and the VM then
-follows `main` by itself. ip-valet's is written, and waits for the move
-([Moving a VM](nixos/README.md#moving-a-vm)); authentik's comes after it. What
-this README says about infra-ansible, Pi and first boot is for a VM with
-`nixos = false` in `terraform/main.tf`, both of them today.
+- **ip-valet runs NixOS.** Its whole system is in [`nixos/`](nixos/README.md)
+  here: Terraform installs it, and the VM then follows `main` by itself.
+- **authentik runs Debian 13**, and everything on it is
+  [infra-ansible](https://github.com/PatrickH298/infra-ansible)'s, run from Pi:
+  users and SSH, Docker, updates and reboots, Borg backups of `/srv`, and the
+  stacks, which live in its `stacks/` directory. It is to move to NixOS too.
+
+What this README says about infra-ansible, Pi and first boot is for a VM with
+`nixos = false` in `terraform/main.tf`: authentik.
 
 Until December 2026, each VM set itself up (host-bootstrap) and deployed its
 own stacks (stack-sync). Both moved to infra-ansible; Git history has the old
@@ -25,21 +26,22 @@ system.
 
 **This repository is public.** So is every Actions log, Terraform plans
 included. No secret ever goes into code, variables, `user_data` or a log.
-The VMs' secrets are in infra-private's vault, and infra-ansible writes them
-to `/srv/secrets` on the data disk. The one exception is `nixos/secrets/`,
-which sops encrypts ([Secrets](nixos/README.md#secrets)).
+authentik's secrets are in infra-private's vault, and infra-ansible writes them
+to `/srv/secrets` on the data disk. ip-valet's are in `nixos/secrets/`, which
+sops encrypts ([Secrets](nixos/README.md#secrets)).
 
 ```
  GitHub                                      AWS Lightsail, us-east-2
  ┌─────────────────────┐ plan (PR)           ┌──────────────────────────────────┐
  │ cloud-infra         │ apply (main)        │ authentik VM     ip-valet VM     │
- │  terraform/         │ ──────────────────► │  Debian 13       (bytebandit)    │
- │  host/first-boot.sh │ + Cloudflare DNS    │  /srv: data disk                 │
+ │  terraform/         │ ──────────────────► │  Debian 13       NixOS           │
+ │  host/first-boot.sh │ + Cloudflare DNS    │                  (bytebandit)    │
+ │  nixos/             │ ◄────────────────── │  /srv: data disk                 │
  └─────────────────────┘                     │  ingress + authentik / ip-valet  │
                                              └──────────────────────────────────┘
- Pi, at home                                                  ▲
- ┌─────────────────────┐ SSH as ansible: setup, daily run     │
- │ infra-ansible       │ ─────────────────────────────────────┘
+ Pi, at home             (ip-valet polls main)  ▲
+ ┌─────────────────────┐ SSH as ansible: setup, │
+ │ infra-ansible       │ daily run ─────────────┘
  │ infra-private       │ stacks from infra-ansible's stacks/
  └─────────────────────┘
 ```
@@ -49,7 +51,7 @@ which sops encrypts ([Secrets](nixos/README.md#secrets)).
 | Path | What it is | A change here... |
 | --- | --- | --- |
 | `terraform/` | The VMs, their data disks, static IPv4 addresses, firewalls and Cloudflare records ([The VMs](#the-vms)) | is applied when merged |
-| `host/first-boot.sh` | First boot of a VM: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else ([First boot](#first-boot)) | **rebuilds every VM** |
+| `host/first-boot.sh` | First boot of a VM: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else ([First boot](#first-boot)) | **rebuilds every Debian VM** |
 | `nixos/` | The NixOS VMs: their systems, stacks and encrypted secrets ([its README](nixos/README.md)) | **is deployed by every NixOS VM** a minute after a merge |
 | `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back; Nix for the workflows | — |
 | `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `nixos.yml` (builds and tests the NixOS VMs' systems), `ci.yml` (lint) | — |
@@ -59,10 +61,11 @@ which sops encrypts ([Secrets](nixos/README.md#secrets)).
 
 | | authentik | ip-valet |
 | --- | --- | --- |
-| Name in infra-ansible | `authentik` | `bytebandit` |
+| System | Debian 13, by infra-ansible | NixOS, from [`nixos/`](nixos/README.md) |
+| Host name | `authentik` | `bytebandit` |
 | Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month |
 | Data disk at `/srv` | 16 GB | 16 GB |
-| Stacks (infra-ansible's `inventory/host_vars/`) | ingress, [authentik](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/authentik) | ingress, [ip-valet](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/ip-valet) |
+| Stacks | ingress, [authentik](https://github.com/PatrickH298/infra-ansible/tree/main/stacks/authentik) | ingress, [ip-valet](nixos/stacks/ip-valet/README.md) |
 | DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) |
 
 `auth` and `bytebandit` are [cut over](#cutover) from the old servers.
@@ -72,10 +75,13 @@ would replace all three.
 
 ip-valet's API accepts only clients with a certificate from ip-valet's CA.
 The CA's certificate, and the ingress setting that requires it, are in
-infra-ansible (`files/bytebandit/ipvalet-client-ca.pem`, and `MTLS_CLIENT_CAS`
-in its bytebandit inventory).
+`nixos/hosts/ip-valet/` (`client-ca.pem`, and `MTLS_CLIENT_CAS` in
+`stacks.nix`).
 
 ## How a VM is set up
+
+This is for a Debian VM. A NixOS one is set up by the apply that creates it
+([nixos/README.md](nixos/README.md)).
 
 ### First boot
 
@@ -104,7 +110,7 @@ After an apply that creates or rebuilds a VM, on Pi:
 infra-run setup authentik
 ```
 
-(or `bytebandit`). It accepts the VM's new host key, mounts the data disk
+It accepts the VM's new host key, mounts the data disk
 (formatting it only if blank), installs Docker, applies every update and
 starts the stacks, waiting until each is healthy (infra-ansible's README, "A
 new or rebuilt cloud VM"). The VM's services are down from the apply until
@@ -123,8 +129,8 @@ repositories.
 A changed `user_data` replaces the instance: Terraform stops it, detaches the
 data disk, creates a new instance and attaches the disk to it. The static
 IPv4 address stays; the IPv6 address changes and the AAAA records follow in
-the same apply. Then run the setup from Pi: the stacks come back from the
-data disk with their state.
+the same apply. Then run the setup from Pi (a NixOS VM needs none): the stacks
+come back from the data disk with their state.
 
 Lightsail drops the disk attachment, the static IP attachment and the
 firewall with the old instance. Terraform would not notice until a later
@@ -139,8 +145,8 @@ creates what the first one removed. Re-run the apply job on `main`.
 
 | Rebuilds | Does not rebuild |
 | --- | --- |
-| `host/first-boot.sh` (both VMs) | Keys in ssh-pubkeys: read at first boot, then kept by infra-ansible |
-| `generation`, `bundle_id`, `nixos` of a VM; `blueprint_id` (both) | Stacks, settings and secrets: all infra-ansible's |
+| `host/first-boot.sh` (authentik) | Keys in ssh-pubkeys: read at first boot, then kept by infra-ansible or `nixos/` |
+| `generation`, `bundle_id`, `nixos` of a VM; `blueprint_id` (both) | Stacks, settings and secrets: infra-ansible's, and for ip-valet `nixos/` |
 | | `disk_size_gb` cannot change on an existing disk |
 
 The plan shows `forces replacement` on `aws_lightsail_instance` when a merge
@@ -224,14 +230,16 @@ Then, with downtime from step 2 to the end of the apply:
 
 ## Day to day
 
-**What runs on the VMs** is infra-ansible's: `infra-run` on Pi (its README,
-"Runs"). To log in, `ssh admin@<VM IPv4>`; the apply's output has the
+**What runs on the VMs:** ip-valet follows `main` here
+([nixos/README.md](nixos/README.md)). authentik is infra-ansible's: `infra-run`
+on Pi (its README, "Runs"). To log in, `ssh admin@<VM IPv4>`; the apply's output has the
 addresses.
 
-**SSH keys:** change them in ssh-pubkeys. infra-ansible installs them.
+**SSH keys:** change them in ssh-pubkeys. infra-ansible installs them on
+authentik; ip-valet gets them when `nixos/flake.lock` is updated.
 
 **Rebuilding a VM:** bump its `generation` in `terraform/main.tf` and merge,
-then [set it up from Pi](#setup-from-pi). Debian's next major release is a
+then, for authentik, [set it up from Pi](#setup-from-pi). Debian's next major release is a
 rebuild too: change `blueprint_id`.
 
 **Removing a VM** fails the plan on purpose (`prevent_destroy` on its disk):

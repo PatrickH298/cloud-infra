@@ -23,7 +23,7 @@ to it. CI builds it first, so merge only once it has passed.
 
 | VM | State |
 | --- | --- |
-| ip-valet (`bytebandit`) | Ready to [move](#moving-a-vm); still on Debian |
+| ip-valet (`bytebandit`) | On NixOS |
 | authentik | Not written yet |
 
 The ingress is a copy of infra-ansible's `stacks/traefik-crowdsec`, which

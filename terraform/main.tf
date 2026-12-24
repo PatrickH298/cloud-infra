@@ -42,7 +42,7 @@ locals {
       # renaming it would replace all three.
       generation = 1
       # Changing it rebuilds the VM (nixos/README.md, "Moving a VM").
-      nixos = false
+      nixos = true
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month.
       bundle_id    = "small_3_0"
       disk_size_gb = 16

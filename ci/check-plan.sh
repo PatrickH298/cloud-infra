@@ -16,9 +16,8 @@ set -euo pipefail
 
 plan=$(terraform show -json "${1:-tfplan}")
 
-# The VMs (for_each keys) whose instance the plan replaces. Not the NixOS test
-# VM (nixos-test.tf), which has no disk or static address.
-mapfile -t rebuilt < <(jq -r '.resource_changes[]? | select(.type == "aws_lightsail_instance" and .name == "vm" and (.change.actions | sort) == ["create", "delete"]) | .index' <<<"$plan")
+# The VMs (for_each keys) whose instance the plan replaces.
+mapfile -t rebuilt < <(jq -r '.resource_changes[]? | select(.type == "aws_lightsail_instance" and (.change.actions | sort) == ["create", "delete"]) | .index' <<<"$plan")
 
 if [ "${#rebuilt[@]}" -eq 0 ]; then
   echo "The plan rebuilds no VM."

@@ -1,0 +1,16 @@
+# Who can decrypt secrets/ (README.md, "Secrets"). Public keys only: Patrick's
+# age keys, one per workstation, and each VM's. All post-quantum
+# (age-keygen -pq): this repository is public, so an encrypted file can be
+# kept for as long as it takes. After a change here, run `sops updatekeys` on
+# each file.
+keys:
+  - &patrick age1replace-me
+  - &patrick2 age1replace-me
+  - &ip-valet age1replace-me
+creation_rules:
+  - path_regex: secrets/ip-valet\.yaml$
+    key_groups:
+      - age:
+          - *patrick
+          - *patrick2
+          - *ip-valet

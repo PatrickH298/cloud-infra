@@ -1,5 +1,6 @@
-# The VMs. What runs on each is not here but in infra-ansible, which sets
-# each VM up and runs its stacks (README.md, "How a VM is set up").
+# The VMs. What runs on each is not here: with nixos = false infra-ansible
+# sets the VM up and runs its stacks (README.md, "How a VM is set up"), with
+# nixos = true the VM runs NixOS from this repository (nixos/README.md).
 
 locals {
   aws_region        = "us-east-2"
@@ -7,9 +8,9 @@ locals {
   repository        = "PatrickH298/cloud-infra"
   domain            = "holderhub.net"
 
-  # Lightsail image for both VMs. The plan workflow checks that it exists
-  # (ci/check-lightsail-ids.sh lists the Debian ones if it does not).
-  # Changing it replaces both VMs.
+  # Lightsail image for both VMs, also where NixOS is installed over it. The
+  # plan workflow checks that it exists (ci/check-lightsail-ids.sh lists the
+  # Debian ones if it does not). Changing it replaces both VMs.
   blueprint_id = "debian_13"
 
   # Names cut over from the old servers: records marked cutover = true below
@@ -22,6 +23,8 @@ locals {
     authentik = {
       # Bump to rebuild this VM from scratch (README.md, "Rebuilding a VM").
       generation = 1
+      # Changing it rebuilds the VM (nixos/README.md, "Moving a VM").
+      nixos = false
       # 2 vCPU, 4 GB RAM, 80 GB system disk, $24/month. The plan workflow
       # checks the ID. Changing it replaces the VM.
       bundle_id = "medium_3_0"
@@ -38,6 +41,8 @@ locals {
       # Lightsail names the VM, its disk and its address after it, so
       # renaming it would replace all three.
       generation = 1
+      # Changing it rebuilds the VM (nixos/README.md, "Moving a VM").
+      nixos = false
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month.
       bundle_id    = "small_3_0"
       disk_size_gb = 16

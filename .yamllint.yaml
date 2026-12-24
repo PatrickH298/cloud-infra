@@ -1,5 +1,11 @@
 extends: default
 
+ignore:
+  # Written by sops.
+  - nixos/secrets/
+  # A Go template that Traefik renders to YAML.
+  - nixos/stacks/ingress/traefik/dynamic/mtls.yaml
+
 rules:
   document-start: disable
   line-length:

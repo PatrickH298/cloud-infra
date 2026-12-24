@@ -1,0 +1,56 @@
+name: NixOS
+
+# What the VMs would build, before it merges: comin on a VM builds main as it
+# is, a minute after a merge (nixos/modules/deploy.nix), so main must always
+# build.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: nixos
+
+jobs:
+  build:
+    name: Build ip-valet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Nix
+        run: ../ci/install-nix.sh
+      - name: Build its system and disk script
+        run: nix build --print-build-logs --no-link --no-update-lock-file .#checks.x86_64-linux.ip-valet
+      - name: Check the stacks' compose files, as the VM runs them
+        run: nix build --print-build-logs --no-link --no-update-lock-file .#checks.x86_64-linux.compose
+      - name: Check every .nix file is as nixfmt writes it (nix fmt fixes it)
+        run: git ls-files -z '*.nix' | xargs -0 nix fmt -- --check
+
+  vm:
+    name: VM test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Nix
+        run: ../ci/install-nix.sh
+      - name: Run tests/vm.nix
+        run: nix build --print-build-logs --no-link --no-update-lock-file .#checks.x86_64-linux.vm

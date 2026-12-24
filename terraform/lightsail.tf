@@ -4,8 +4,9 @@
 # Rebuilding a VM (a changed first-boot script, generation, blueprint or
 # bundle): Terraform detaches the disk (the provider stops the instance
 # first, so it shuts down cleanly), destroys the instance, creates the new one
-# and attaches the disk again. Pi's setup run mounts it, and the stacks come
-# back with their state. The static IPv4 address stays; the IPv6 address
+# and attaches the disk again. Pi's setup run mounts it (on a NixOS VM, the
+# apply installs the system first: nixos.tf), and the stacks come back with
+# their state. The static IPv4 address stays; the IPv6 address
 # changes and the AAAA records follow in the same apply.
 #
 # Lightsail drops the disk attachment, the static IP attachment and the
@@ -47,6 +48,7 @@ resource "aws_lightsail_instance" "vm" {
   user_data         = local.user_data[each.key]
   # No key_pair_name: Lightsail's default key is installed at launch, and
   # first-boot stops sshd from reading it (keys come from ssh-pubkeys only).
+  # On a NixOS VM the install replaces it with everything else.
 
   lifecycle {
     precondition {
@@ -66,6 +68,9 @@ resource "aws_lightsail_disk_attachment" "data" {
   # Lightsail's name for the attachment point; inside the VM the disk is
   # found by its filesystem label, not by device name.
   disk_path = "/dev/xvdf"
+
+  # Not before NixOS is installed: its installer never sees this disk.
+  depends_on = [terraform_data.nixos_install]
 
   lifecycle {
     replace_triggered_by = [aws_lightsail_instance.vm[each.key].arn]
@@ -93,8 +98,8 @@ resource "aws_lightsail_static_ip_attachment" "vm" {
 }
 
 # The whole firewall: Lightsail closes every port not listed. SSH is open to
-# everyone, keys only (first-boot, then infra-ansible's sshd role); 80 and
-# 443 go to Traefik.
+# everyone, keys only (first-boot, then infra-ansible's sshd role; or
+# nixos/modules/base.nix); 80 and 443 go to Traefik.
 resource "aws_lightsail_instance_public_ports" "vm" {
   for_each = local.vms
 

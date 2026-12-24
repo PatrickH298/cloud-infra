@@ -6,15 +6,30 @@
 # - Without the data disk nothing starts that would write state.
 # - Headscale starts while authentik is down, and devices join by command.
 # - With authentik there, a new device's link leads to its sign-in page.
-# - The devices reach each other, through the VM's own relay.
+# - The devices reach each other, through the VM's own relay, as far as the
+#   policy lets them. A new policy applies at a reload, and a broken one sends
+#   an alert and changes nothing.
 # - The nightly run stops Headscale, backs up its state and starts it again,
 #   and the devices are still in the network.
 {
   name = "headscale";
 
   nodes.machine =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
+      # Admins reach everything; users nothing.
+      policy = admins: ''
+        {
+          // A comment, which plain JSON does not allow.
+          "groups": { "group:admins": ["patrick@"${admins}], "group:users": ["alice@", "not-here-yet@"] },
+          "grants": [{ "src": ["group:admins"], "dst": ["*"], "ip": ["*"] }],
+        }
+      '';
       name = "headscale.holderhub.net";
       cert = pkgs.runCommand "test-certificate" { nativeBuildInputs = [ pkgs.openssl ]; } ''
         mkdir $out
@@ -42,6 +57,13 @@
         ./machine.nix
       ];
 
+      # In the test's own secrets file, like the others.
+      sops.secrets.headscale-policy = {
+        sopsFile = lib.mkForce config.sops.defaultSopsFile;
+        format = lib.mkForce "yaml";
+      };
+      test.secrets.headscale-policy = policy "";
+
       networking.hosts."127.0.0.1" = [ name ];
       security.pki.certificateFiles = [ "${cert}/cert.pem" ];
       services.headscale.settings = {
@@ -53,6 +75,7 @@
       };
 
       environment.systemPackages = [ pkgs.tailscale ];
+      environment.etc."test/alice-is-admin".text = policy '', "alice@"'';
       systemd.services = {
         authentik.serviceConfig.ExecStart = "${lib.getExe pkgs.python3} -m http.server 8081 --bind 127.0.0.1 --directory ${authentik}";
       }
@@ -84,6 +107,14 @@
         return tailscale(device, f"up --login-server=https://headscale.holderhub.net --hostname={device}")
 
 
+    def gets_through(device, other):
+        """Whether a request from one device reaches the web server beside the other."""
+        path = f"/from-{device}-{machine.succeed('cat /proc/sys/kernel/random/uuid').strip()}"
+        request = f"printf 'GET {path} HTTP/1.0\\r\\n\\r\\n' | timeout 15 " + tailscale(device, f"nc {other} 8080")
+        machine.execute(request)
+        return machine.execute(f"grep -F 'GET {path} ' /var/log/stand-in.log")[0] == 0
+
+
     def reach():
         """Each device reaches the other, by name."""
         machine.wait_until_succeeds(tailscale("laptop", "ping --c 3 --until-direct=false phone"), timeout=120)
@@ -111,15 +142,38 @@
         machine.succeed("cd /srv/headscale && test -s db.sqlite -a -s noise_private.key -a -s derp_server_private.key")
 
     with subtest("Devices join by command, and reach each other"):
-        machine.succeed("headscale users create patrick")
-        user = json.loads(machine.succeed("headscale users list --output json"))[0]["id"]
-        for device in ["laptop", "phone"]:
+        for name, device in [("patrick", "laptop"), ("alice", "phone")]:
+            machine.succeed(f"headscale users create {name}")
+            users = json.loads(machine.succeed("headscale users list --output json"))
+            user = next(u["id"] for u in users if u["name"] == name)
             key = machine.succeed(f"headscale preauthkeys create --user {user}").split()[-1]
             machine.succeed(join(device) + f" --auth-key={key} --timeout=60s")
         reach()
         status = json.loads(machine.succeed(tailscale("laptop", "status --json")))
         assert status["Self"]["DNSName"] == "laptop.tailnet.holderhub.net.", status["Self"]
         assert status["Self"]["Relay"] == "holderhub", status["Self"]
+
+    with subtest("The policy: an admin's device reaches a user's, and not the other way round"):
+        assert gets_through("laptop", "phone")
+        assert not gets_through("phone", "laptop")
+
+    with subtest("A broken policy sends an alert and changes nothing"):
+        policy = "$(readlink -f /run/secrets/headscale-policy)"
+        machine.succeed(f"cp {policy} /tmp/policy", f"echo '{{' > {policy}")
+        alerts = pushes()
+        machine.fail("systemctl reload headscale.service")
+        assert pushes() == alerts + 1, pushes()
+        machine.succeed("systemctl is-active headscale.service")
+        assert gets_through("laptop", "phone")
+        assert not gets_through("phone", "laptop")
+
+    with subtest("A new policy applies at a reload, without a restart"):
+        pid = machine.succeed("systemctl show -p MainPID --value headscale.service")
+        machine.succeed(f"cat /etc/test/alice-is-admin > {policy}", "systemctl reload headscale.service")
+        retry(lambda _: gets_through("phone", "laptop"), timeout_seconds=60)
+        assert machine.succeed("systemctl show -p MainPID --value headscale.service") == pid
+        machine.succeed(f"cat /tmp/policy > {policy}", "systemctl reload headscale.service")
+        retry(lambda _: not gets_through("phone", "laptop"), timeout_seconds=60)
 
     with subtest("With authentik there, a new device's link leads to its sign-in"):
         machine.succeed("systemctl start authentik.service")
@@ -152,8 +206,7 @@
     with subtest("A failure sends an alert"):
         alerts = pushes()
         machine.succeed("systemctl kill -s KILL headscale.service")
-        machine.wait_until_succeeds("grep 'POST /pushover .*encrypted=1' /var/log/stand-in.log")
-        assert pushes() == alerts + 1, pushes()
+        retry(lambda _: pushes() == alerts + 1, timeout_seconds=60)
         machine.wait_for_open_port(443)
   '';
 }

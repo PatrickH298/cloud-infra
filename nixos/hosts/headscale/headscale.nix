@@ -9,6 +9,9 @@
 # - People sign in through authentik. When Headscale starts while authentik is
 #   down, it runs without it until its next start: devices already in the
 #   network stay connected, and new ones join by command (docs/headscale.md).
+# - Who reaches what is secrets/headscale-policy.hujson: groups of people, and
+#   what each group may reach. It is encrypted, because this repository is
+#   public. A change is applied without disconnecting anyone.
 # - Its state is /srv/headscale, on the data disk: the database, its keys and
 #   its certificate. Without the keys, every device would have to join again.
 {
@@ -20,6 +23,25 @@
 let
   name = "headscale.holderhub.net";
   state = "/srv/headscale";
+
+  # Before a reload. Headscale would only log that a policy is broken, and keep
+  # the last one until it next starts, which it then refuses to do. And a
+  # deployment does not wait for the reload, so this says it itself.
+  checkPolicy = pkgs.writeShellApplication {
+    name = "headscale-check-policy";
+    runtimeInputs = [
+      config.services.headscale.package
+      config.cloud.alerts.sender
+    ];
+    text = ''
+      if ! out=$(headscale policy check --file ${config.sops.secrets.headscale-policy.path} 2>&1); then
+        echo "$out" >&2
+        printf 'The last one stays in force until Headscale restarts, at the latest in the nightly run. Then it will not start.\n%s\n' "$out" |
+          cloud-alert --priority 1 --title "headscale: the new policy is broken" -
+        exit 1
+      fi
+    '';
+  };
 in
 {
   services.headscale = {
@@ -67,6 +89,8 @@ in
         override_local_dns = false;
       };
 
+      policy.path = config.sops.secrets.headscale-policy.path;
+
       oidc = {
         issuer = "https://auth.holderhub.net/application/o/headscale/";
         client_id = "headscale";
@@ -89,6 +113,13 @@ in
     restartUnits = [ "headscale.service" ];
   };
 
+  sops.secrets.headscale-policy = {
+    sopsFile = ../../secrets/headscale-policy.hujson;
+    format = "binary";
+    owner = "headscale";
+    reloadUnits = [ "headscale.service" ];
+  };
+
   # Fixed, because the files on the data disk outlive the system: a rebuilt VM
   # could give the user another uid.
   users.users.headscale.uid = 1501;
@@ -100,6 +131,11 @@ in
       # "+": as root, which /srv belongs to.
       ExecStartPre = "+${lib.getExe' pkgs.coreutils "install"} -d -m 0700 -o headscale -g headscale ${state}";
       ReadWritePaths = [ "-${state}" ];
+      # Reads the policy again.
+      ExecReload = [
+        "+${lib.getExe checkPolicy}"
+        "${lib.getExe' pkgs.coreutils "kill"} -HUP $MAINPID"
+      ];
     };
   };
 

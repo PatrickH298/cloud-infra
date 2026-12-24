@@ -110,6 +110,7 @@ merge: the VM restarts the stack that uses it. After a change to `.sops.yaml`,
 | `cloudflare-dns-token` | Traefik's Cloudflare token, for the wildcard certificate |
 | `authentik-env` | authentik's, as the lines of one file ([its README](stacks/authentik/README.md#secrets)) |
 | `headscale-oidc-client-secret` | The secret of Headscale's provider in authentik ([its page](docs/headscale.md#authentik)) |
+| `headscale-policy` | Who reaches what in Headscale's network. A file of its own, `secrets/headscale-policy.hujson` ([its page](docs/headscale.md#who-reaches-what)) |
 | `ipvalet-*` | ip-valet's ([its README](stacks/ip-valet/README.md#secrets)) |
 
 ## A new VM
@@ -156,6 +157,17 @@ encrypted to its key. On your workstation, in this directory, for a VM called
 
    ```bash
    nix shell nixpkgs#sops -c sops updatekeys secrets/headscale.yaml
+   ```
+
+   Headscale's access rules are a second file. Put your authentik user name where it
+   says `replace-me`, or your own devices will not reach each other:
+
+   ```bash
+   nix shell nixpkgs#sops -c sops secrets/headscale-policy.hujson
+   ```
+
+   ```bash
+   nix shell nixpkgs#sops -c sops updatekeys secrets/headscale-policy.hujson
    ```
 
 5. **Merge**, once every check has passed. The apply creates the VM, installs it,

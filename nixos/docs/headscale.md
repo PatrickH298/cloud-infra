@@ -11,10 +11,8 @@ service on its own VM (`hosts/headscale/`), at `https://headscale.holderhub.net`
 - **Relays.** Where two devices find no direct way, a relay passes their encrypted
   traffic on: this VM, or one of Tailscale's public ones, whichever is nearest. Headscale fetches the list
   of public ones from Tailscale when it starts, and does not start without it.
-- **Who sees whom.** Every device reaches every other: there is no policy yet. One
-  would go into `hosts/headscale/headscale.nix`
-  (`services.headscale.settings.policy.path`). Write one before anyone else's
-  devices join.
+- **Access** is by group, and blocked unless a rule allows it
+  ([Who reaches what](#who-reaches-what)).
 - **When it is down**, connected devices stay connected to each other, but none can
   join, and changes do not reach them.
 
@@ -39,6 +37,45 @@ command instead. Once authentik is back:
 
 ```bash
 sudo systemctl restart headscale
+```
+
+## Who reaches what
+
+`secrets/headscale-policy.hujson` holds the groups, their members and what each
+group may reach. It is encrypted, because this repository is public: anyone sees
+that it changed, and nothing of what is in it. In `nixos/`:
+
+```bash
+nix shell nixpkgs#sops -c sops secrets/headscale-policy.hujson
+```
+
+Then commit and merge. The VM applies it within minutes, and no device is
+disconnected.
+
+- **People** are their authentik user names with an `@` at the end. A name nobody has
+  signed in with yet does no harm: its rules start to count once that person joins.
+  Whoever is in no group reaches nothing.
+- **Groups here are not authentik's.** authentik's group `headscale` decides who may
+  sign in, this file what they then reach. To take someone out, do both, and
+  `sudo headscale nodes delete --identifier <id>` for each of their devices.
+- **Servers** get a tag, such as `tag:shared`, and with it belong to no person. A key
+  made with `sudo headscale preauthkeys create --tags tag:shared` gives a new device
+  that tag.
+- **A network behind a device** needs a rule of its own, with its addresses as `dst`:
+  `*` is the devices alone.
+- **A mistake** in the file sends a Pushover, and the last rules stay in force. Correct it
+  the same day: Headscale does not start with a broken file, and the nightly run
+  restarts it.
+
+The syntax is Tailscale's: [grants](https://tailscale.com/docs/reference/syntax/grants),
+[examples](https://tailscale.com/docs/reference/examples/grants). A `tests` section
+in the file can say who must and must not reach what: a change that breaks one
+is refused like a mistake.
+
+GitHub cannot show what changed. Git on your workstation can, once told how:
+
+```bash
+git config diff.sops.textconv "nix shell nixpkgs#sops -c sops decrypt"
 ```
 
 ## Adding a device

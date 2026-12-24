@@ -106,10 +106,17 @@ its data stays on the data disk throughout.
    is merged.
 
 2. **The VM's key**, made on your workstation and kept only on the data disk.
-   It prints the public key:
+   This step and the next need age 1.3 or later (post-quantum keys) and sops
+   3.13 or later, which a shell from this release of nixpkgs has:
 
    ```bash
-   key=$(age-keygen -pq 2>/dev/null) && age-keygen -y <<<"$key" && ssh admin@bytebandit.holderhub.net 'sudo sh -c "[ ! -e /srv/secrets/age.key ] && umask 077 && cat > /srv/secrets/age.key"' <<<"$key"; unset key
+   nix shell github:NixOS/nixpkgs/nixos-26.11#{age,sops,yq-go,jq}
+   ```
+
+   In it, make the key. This prints the public key, then `Saved on the VM`:
+
+   ```bash
+   key=$(age-keygen -pq) && ssh admin@bytebandit.holderhub.net 'sudo sh -c "if [ -e /srv/secrets/age.key ]; then echo /srv/secrets/age.key is there already >&2; exit 1; fi; umask 077; cat > /srv/secrets/age.key"' <<<"$key" && echo Saved on the VM; unset key
    ```
 
    In [`.sops.yaml`](.sops.yaml), put it in place of `&ip-valet`'s

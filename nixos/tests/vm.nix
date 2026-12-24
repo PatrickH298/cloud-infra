@@ -192,9 +192,9 @@
         assert machine.succeed("id -u admin").strip() == "1500"
         machine.succeed("grep -q ^ssh- /etc/ssh/authorized_keys.d/admin")
         machine.succeed("su admin -c 'sudo -n true'")
-        settings = machine.succeed("sshd -T -C user=admin,host=x,addr=192.0.2.1")
+        settings = machine.succeed("sshd -T -C user=admin,host=x,addr=192.0.2.1").lower().splitlines()
         for line in ["passwordauthentication no", "permitrootlogin no", "allowusers admin", "authenticationmethods publickey"]:
-            assert line in settings, settings
+            assert line in settings, f"sshd has no '{line}': {settings}"
 
     with subtest("IPv6 routes are still learned once Docker forwards IPv6"):
         machine.succeed("networkctl cat 10-lightsail.network | grep -x IPv6AcceptRA=true")
@@ -214,7 +214,8 @@
         machine.wait_until_fails("systemctl is-active 'notify-failure@*'")
         assert pushes() == alerts + 1, pushes()
         # The run's lines are in the message, encrypted: none of them shows.
-        machine.fail("grep 'POST /pushover ' /var/log/stand-in.log | grep -i borg")
+        machine.succeed("journalctl -u nightly.service | grep 'Backing up' >/dev/null")
+        machine.fail("grep 'POST /pushover ' /var/log/stand-in.log | grep Backing")
         machine.fail("comin status | grep 'suspended: yes'")
 
     with subtest("With one, it backs up /srv and keeps the newest archives"):

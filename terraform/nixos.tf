@@ -24,6 +24,14 @@ resource "terraform_data" "nixos_install" {
   provisioner "local-exec" {
     command = "${path.module}/../nixos/install.sh ${each.key}"
   }
+
+  lifecycle {
+    precondition {
+      # Checked on the pull request, not found out with the VM gone.
+      condition     = !strcontains(file("${path.module}/../nixos/.sops.yaml"), "replace-me")
+      error_message = "nixos/.sops.yaml still has placeholders for keys: ${each.key} could not read its secrets (nixos/README.md, \"Moving a VM\")."
+    }
+  }
 }
 
 resource "terraform_data" "nixos_start" {

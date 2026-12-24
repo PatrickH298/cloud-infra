@@ -12,10 +12,5 @@
         max-file = "5";
       };
     };
-    # Images no container uses, once a week. Never volumes.
-    autoPrune = {
-      enable = true;
-      flags = [ "--all" ];
-    };
   };
 }

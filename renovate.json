@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Nothing merges itself: merging to main applies Terraform, and a changed host script rebuilds the VMs. Every update waits for review.",
+  "description": "Nothing merges itself: merging to main applies Terraform, a changed host script rebuilds the VMs, and the NixOS VMs deploy main within a minute. Every update waits for review.",
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests"
@@ -11,6 +11,9 @@
   },
   "pip-compile": {
     "managerFilePatterns": ["/^ci/requirements\\.txt$/"]
+  },
+  "nix": {
+    "enabled": true
   },
   "lockFileMaintenance": {
     "enabled": true,
@@ -25,6 +28,12 @@
       "depNameTemplate": "hashicorp/terraform",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Versions annotated with a '# renovate:' comment in the ingress's compose file: the Traefik CrowdSec plugin",
+      "managerFilePatterns": ["/^nixos/stacks/ingress/compose\\.yaml$/"],
+      "matchStrings": ["#\\s*renovate:\\s*datasource=(?<datasource>[a-z-]+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*[A-Za-z0-9_]+:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"]
     }
   ],
   "packageRules": [
@@ -36,7 +45,30 @@
     {
       "description": "Terraform and its providers together",
       "matchManagers": ["terraform", "custom.regex"],
+      "matchFileNames": ["terraform/**", ".github/workflows/**"],
       "groupName": "Terraform"
+    },
+    {
+      "description": "One pull request per stack: the stack's directory in the branch name and the commit message",
+      "matchFileNames": ["nixos/stacks/**"],
+      "additionalBranchPrefix": "{{parentDir}}-",
+      "commitMessageSuffix": "({{parentDir}})"
+    },
+    {
+      "description": "Postgres never jumps a major version: that needs a dump and restore (nixos/stacks/ip-valet/README.md)",
+      "matchPackageNames": ["postgres", "docker.io/library/postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "authentik's outpost: patches for the running release line apart from the next line. It must never be newer than the server (infra-ansible's stacks/authentik): merge the server's update first",
+      "matchPackageNames": ["ghcr.io/goauthentik/proxy"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "ip-valet's images are built together, from one commit",
+      "matchPackageNames": ["ghcr.io/patrickh298/ip-valet-*"],
+      "groupName": "ip-valet images"
     }
   ]
 }

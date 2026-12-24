@@ -46,6 +46,7 @@ let
       pkgs.coreutils
       config.services.comin.package
       config.systemd.package
+      config.virtualisation.docker.package
     ];
     text = ''
       ${lib.toShellVars {

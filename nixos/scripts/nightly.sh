@@ -3,7 +3,7 @@
 #
 #   1. pause comin, so no deployment starts a stack in the middle;
 #   2. stop the stacks, back up /srv with Borg, start them again;
-#   3. delete the oldest archives;
+#   3. delete the oldest archives, and the images no container uses;
 #   4. resume comin, and reboot if the system now installed has another
 #      kernel, initrd or modules than the running one.
 #
@@ -58,6 +58,8 @@ if ((${#failed[@]} == 0)); then
     ! borg_ok compact --lock-wait 600; then
     failed+=("deleting old archives")
   fi
+  # Images alone: a stack that is stopped keeps its containers and networks.
+  docker image prune --all --force || failed+=("deleting old images")
 fi
 
 if ((${#failed[@]})); then

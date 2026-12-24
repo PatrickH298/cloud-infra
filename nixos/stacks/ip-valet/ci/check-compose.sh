@@ -162,4 +162,16 @@ check "the outpost router serves the outpost's own path only" \
   '.services["authentik-outpost"].labels | to_entries[] | select(.key | test("^traefik\\.http\\.routers\\.[^.]+\\.rule$"))
    | select(.value | contains("&& PathPrefix(`/outpost.goauthentik.io/`)") | not) | .key'
 
+# An outpost speaks its own version's API, so it must never be newer than the
+# authentik it connects to: the stack beside this one, as of the same commit.
+version() { grep -m1 -oP "ghcr\.io/goauthentik/$1:\K[0-9][^@[:space:]\"]*" "$2"; }
+outpost=$(version proxy compose.yml)
+server=$(version server ../authentik/compose.yml)
+if [ "$(printf '%s\n' "$outpost" "$server" | sort -V | tail -1)" = "$server" ]; then
+  echo "ok:   the authentik outpost ($outpost) is not newer than authentik ($server)"
+else
+  echo "FAIL: the authentik outpost would be $outpost, and authentik runs $server: merge authentik's update first"
+  status=1
+fi
+
 exit "$status"

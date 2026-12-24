@@ -74,8 +74,7 @@
               ''
                 export HOME=$TMPDIR
                 bash ${./ci/check-stacks.sh} "$stacks"
-                cp -r ${./stacks + "/${name}"} ${name}
-                bash ${name}/ci/check-compose.sh
+                bash ${./stacks}/${name}/ci/check-compose.sh
                 touch $out
               ''
           )

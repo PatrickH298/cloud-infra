@@ -56,7 +56,7 @@ sops encrypts ([Secrets](nixos/README.md#secrets)).
 | `host/first-boot.sh` | First boot of a VM: the users `admin` and `ansible` with their keys from ssh-pubkeys, nothing else ([First boot](#first-boot)) | **rebuilds every Debian VM** |
 | `nixos/` | The NixOS VMs: their systems, stacks and encrypted secrets ([its README](nixos/README.md)) | **is deployed by every NixOS VM** a minute after a merge |
 | `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back; Nix for the workflows | — |
-| `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `nixos.yml` (builds and tests the NixOS VMs' systems), `stacks.yml` (starts authentik's real images when they change), `ci.yml` (lint) | — |
+| `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `nixos.yml` (builds and tests the NixOS VMs' systems), `stacks.yml` (starts the stacks' real images when they change), `ci.yml` (lint) | — |
 | `bootstrap/` | Record of the one-time AWS account setup (IAM roles) | — |
 
 ## The VMs

@@ -197,8 +197,8 @@ docker exec ingress-crowdsec-1 cscli decisions delete --ip <address>
   checks of `compose.yml` against [Differences from
   upstream](#differences-from-upstream), and that the vendored CrowdSec files are
   the hub's.
-- `ci/smoke-test.sh`, on a pull request that changes this stack or the ingress
-  (`authentik smoke test`): starts `compose.yml` as deployed, with throwaway
+- `ci/smoke-test.sh`, on a pull request that changes any stack (`authentik smoke
+  test`): starts `compose.yml` as deployed, with throwaway
   secrets, and checks every service healthy and the reported version; the Base
   URL setting; the containers' privileges and networks; `X-Forwarded-For`
   believed from Traefik's addresses only; initial setup closed; and failed

@@ -248,5 +248,5 @@ nix build .#checks.x86_64-linux.vm-{authentik,ip-valet}
 nix fmt -- $(git ls-files '*.nix')
 ```
 
-The VM tests need KVM to run in minutes. A pull request that changes the ingress
-or authentik also starts the real images (`.github/workflows/stacks.yml`).
+The VM tests need KVM to run in minutes. A pull request that changes a stack also
+starts the real images (`.github/workflows/stacks.yml`).

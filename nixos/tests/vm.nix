@@ -152,6 +152,7 @@
     with subtest("Attach the data disk of a VM that ran before, and reboot"):
         machine.succeed(
             "mkfs.ext4 -q -L srv-data /dev/vdb",
+            "mkdir -p /mnt",
             "mount /dev/vdb /mnt",
             "install -d -m 0700 /mnt/secrets",
             "install -m 0400 /etc/test/age.key /mnt/secrets/age.key",

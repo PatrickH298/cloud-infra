@@ -12,7 +12,7 @@ def archives():
 
 
 def pushes():
-    return int(machine.succeed("grep -c 'POST /pushover .*encrypted=1' /var/log/stand-in.log || true"))
+    return int(machine.succeed("cat /var/log/stand-in.log 2>/dev/null | grep -c 'POST /pushover .*encrypted=1' || true"))
 
 
 def attach_data_disk():

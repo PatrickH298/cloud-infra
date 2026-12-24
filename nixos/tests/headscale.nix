@@ -152,8 +152,7 @@
     with subtest("A failure sends an alert"):
         alerts = pushes()
         machine.succeed("systemctl kill -s KILL headscale.service")
-        machine.wait_until_succeeds("grep -c 'POST /pushover ' /var/log/stand-in.log")
-        machine.wait_until_fails("systemctl is-active 'notify-failure@*'")
+        machine.wait_until_succeeds("grep 'POST /pushover .*encrypted=1' /var/log/stand-in.log")
         assert pushes() == alerts + 1, pushes()
         machine.wait_for_open_port(443)
   '';

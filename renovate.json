@@ -1,9 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "Nothing merges itself: merging to main applies Terraform, and the VMs deploy main within a minute. Every update waits for review.",
-    "Updates wait 3 days after their release. One whose source gives no release date (any image that is not on Docker Hub) is proposed at once rather than held back for good.",
-    "NixOS and the other flake inputs move together, in one weekly flake.lock update.",
+    "NixOS and the other flake inputs move together, in one flake.lock update a day. It merges itself overnight once CI passes, so that the VMs switch at night, before their nightly runs. Terraform does not apply for it (.github/workflows/terraform.yml).",
+    "Nothing else merges itself: merging to main applies Terraform, and the VMs deploy main within a minute. Every other update waits for review.",
+    "Updates wait 3 days after their release. One whose source gives no release date (any image that is not on Docker Hub, a git branch such as NixOS's next release) is proposed at once rather than held back for good.",
     "ignorePaths replaces the presets' list, which skips every tests directory: the ingress's test application is pinned like the stacks. The stand-in stacks' image is built by the VM test and is in no registry.",
     "By hand: CrowdSec's files for authentik (nixos/stacks/authentik/ingress/crowdsec), whose README says how."
   ],
@@ -14,7 +14,10 @@
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
+  "rebaseWhen": "behind-base-branch",
   "automerge": false,
+  "platformAutomerge": false,
+  "timezone": "America/New_York",
   "ignorePaths": ["nixos/tests/stacks/**"],
   "pip_requirements": {
     "enabled": false
@@ -23,7 +26,12 @@
     "managerFilePatterns": ["/^ci/requirements\\.txt$/"]
   },
   "nix": {
-    "enabled": true
+    "enabled": true,
+    "lockFileMaintenance": {
+      "schedule": ["* 6-21 * * *"],
+      "automerge": true,
+      "automergeSchedule": ["* 22-23,0-2 * * *"]
+    }
   },
   "lockFileMaintenance": {
     "enabled": true,
@@ -61,6 +69,14 @@
       "description": "Major updates are only proposed once approved on the dependency dashboard",
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "A flake input's new branch changes flake.nix, and its pull request may not lock it: CI refuses a flake.lock that does not match flake.nix",
+      "matchFileNames": ["nixos/flake.nix"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "prBodyNotes": [
+        "Before merging: if CI says flake.lock needs changes, run `nix flake update {{{depName}}}` in `nixos/` on this branch and push flake.lock (nixos/README.md, Updates)."
+      ]
     },
     {
       "description": "What only CI runs, the ingress's test application included: one grouped pull request",

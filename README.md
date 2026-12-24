@@ -188,8 +188,13 @@ everything on it will be deleted.
 
 - Merging to `main` here applies Terraform. A merge can rebuild a VM, whose
   services are down meanwhile. It also deploys to both VMs: whoever can push to
-  `main` has root there. `main` is protected; keep it that way. No update merges
-  itself (`renovate.json`).
+  `main` has root there. `main` is protected; keep it that way.
+- One update merges itself: Renovate's daily one of `nixos/flake.lock`
+  (`renovate.json`), for which Terraform does not apply. `main` asks for an
+  approval that nobody is there to give, so the Renovate app is on the
+  ruleset's bypass list, for pull requests only. GitHub then does not hold it
+  to the required checks either: Renovate itself waits until every check has
+  passed.
 - Plans run only for branches of this repository, never forks, with a role
   that can read Lightsail and the state but change nothing (and cannot fetch
   SSH access details). Only `main`, through the `production` environment, can

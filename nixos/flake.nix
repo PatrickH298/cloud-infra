@@ -16,6 +16,10 @@
     comin = {
       url = "github:nlewo/comin";
       inputs.nixpkgs.follows = "nixpkgs";
+      # Only comin's formatter. Without this it brings its own nixpkgs, which
+      # an update of flake.lock may name nixpkgs. Renovate would take that one
+      # for ours, and not see NixOS's next release.
+      inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
     };
     # admin's login keys (modules/base.nix).
     ssh-pubkeys = {

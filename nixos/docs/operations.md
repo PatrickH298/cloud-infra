@@ -101,7 +101,8 @@ sudo docker exec ingress-crowdsec-1 cscli allowlists add trusted 203.0.113.7 -d 
 | Bouncer key not accepted by CrowdSec | Every request gets 403. See *Rotating the bouncer key*. |
 | plugins.traefik.io unreachable when Traefik starts | Traefik downloads the plugin at every start. Without it, the entry point middlewares are missing and every router fails: sites answer 404 until Traefik restarts with the catalog reachable. A running Traefik is unaffected. |
 | Let's Encrypt unreachable or rate-limited | Existing certificates keep working; Traefik renews them with a third of their lifetime left, so there is time. A new host name gets no certificate and no TLS handshake. |
-| Docker restarted | `socket-proxy-*` watch the socket and restart themselves; the other containers keep running (`live-restore`). |
+| Docker updated, or restarted with `systemctl` | Every stack stops, and starts again once Docker is back. |
+| Docker crashed | The containers keep running (`live-restore`); `socket-proxy-*` watch the socket and restart themselves. |
 
 **Expected at every Traefik start**, one line:
 `middleware "crowdsec@file" does not exist` for router `web-to-443@internal`.

@@ -43,9 +43,10 @@ Debian until December 2026, managed by Ansible.
   - It opens in the morning to stay clear of the nightly runs. A run pauses
     comin, but that does not stop a switch already under way, which would
     start the stacks in the middle of the backup.
-  - A switch leaves the containers running, also when it restarts Docker
-    (`live-restore`). Only a new Compose may recreate them. A new kernel waits
-    for the nightly run's reboot.
+  - A new Docker restarts every stack: they stop, Docker restarts, and they
+    start again in their order, so the VM's services are down for a few
+    minutes. Any other switch recreates only the containers whose
+    configuration changed. A new kernel waits for the nightly run's reboot.
   - Each image has its own pull request, for you to merge.
   - NixOS's next release (`nixos-27.05`) waits on the Dependency Dashboard
     issue until you tick it there. Its pull request may come without the

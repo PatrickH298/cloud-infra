@@ -6,8 +6,8 @@
 #   would write state to the system disk.
 # - With it, the stacks start in order, each container reading its secrets as
 #   the user it runs as, and Docker's volumes are the disk's.
-# - An update of Docker, which merges and deploys at any hour, leaves the
-#   containers running.
+# - A switch that brings a new Docker restarts every stack, and keeps Docker's
+#   socket.
 # - The nightly run stops the stacks, backs /srv up and starts them again. If
 #   the backup fails it does the same, says so (encrypted), and keeps its
 #   hands off the archives.
@@ -25,6 +25,14 @@
       ];
       cloud.stacks.ip-valet.src = lib.mkForce ./stacks/ip-valet;
       test.secrets.ipvalet-postgres-password = "test-postgres";
+      # As an update of Docker does: its unit changes, and the stacks', which
+      # name its package.
+      specialisation.docker.configuration = {
+        systemd.services.docker.environment.TEST = "changed";
+        # Added to what the stacks have (mkForce as in machine.nix).
+        cloud.stacks.ingress.env = lib.mkForce "TEST=changed";
+        cloud.stacks.ip-valet.env = "TEST=changed";
+      };
     };
 
   testScript = builtins.readFile ./helpers.py + ''
@@ -87,13 +95,21 @@
     with subtest("The heartbeat pings"):
         machine.succeed("systemctl start heartbeat.service", "grep -q 'GET /heartbeat ' /var/log/stand-in.log")
 
-    with subtest("An update of Docker leaves the containers running"):
+    with subtest("A switch to a new Docker restarts every stack, and keeps Docker's socket"):
         before = containers()
-        # What a switch does for it: the daemon restarts, and the stacks, whose
-        # units name Docker's package, reload.
-        machine.succeed("systemctl restart docker.service")
-        machine.succeed("systemctl reload stack-ingress.service stack-ip-valet.service")
-        assert containers() == before, (before, containers())
+        docker_up = monotonic("docker.service", "ActiveEnterTimestampMonotonic")
+        socket = machine.succeed("stat -c %i /run/docker.sock")
+        # It fails if a stack does not reload.
+        switch = machine.succeed("/run/current-system/specialisation/docker/bin/switch-to-configuration test 2>&1")
+        reloaded = [line for line in switch.splitlines() if line.startswith("reloading the following units")]
+        assert "stack-ingress.service" in reloaded[0] and "stack-ip-valet.service" in reloaded[0], switch
+        assert monotonic("docker.service", "ActiveEnterTimestampMonotonic") > docker_up, "Docker was not restarted"
+        assert machine.succeed("stat -c %i /run/docker.sock") == socket, "Docker's socket was replaced"
+        machine.wait_for_unit("stack-ip-valet.service")
+        machine.succeed("systemctl is-active stack-ingress.service")
+        after = containers()
+        assert set(after) == everything, after
+        assert all(after[c] != before[c] for c in before), "a container was kept"
 
     with subtest("The nightly run fails without a repository, and the stacks come back"):
         machine.wait_until_succeeds("comin status")

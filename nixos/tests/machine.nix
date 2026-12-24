@@ -86,11 +86,14 @@ in
       env = lib.mkForce "";
     };
     # There is no registry to pull from.
-    # Wants, not Requires, as the stacks do: a restart of Docker must not
-    # restart it, and the stacks with it.
+    # As the stacks (../modules/stacks.nix): Wants, not Requires, so that a
+    # restart of Docker does not restart it, and the stacks with it; and
+    # nothing without the data disk, or `docker load` would have the socket
+    # start Docker again and again.
     systemd.services.load-test-image = {
       wants = [ "docker.service" ];
       after = [ "docker.service" ];
+      unitConfig.RequiresMountsFor = [ "/srv" ];
       wantedBy = [ "stack-ingress.service" ];
       before = [ "stack-ingress.service" ];
       serviceConfig = {

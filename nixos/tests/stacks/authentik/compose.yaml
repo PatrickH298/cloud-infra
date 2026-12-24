@@ -1,0 +1,23 @@
+# Stands in for authentik in tests/authentik.nix: healthy only once both lines
+# of the secrets' file are in its environment.
+name: authentik
+
+services:
+  server:
+    image: stack-test:latest
+    command: ["sleep", "infinity"]
+    init: true
+    restart: unless-stopped
+    env_file:
+      - path: /srv/secrets/authentik.env
+        required: true
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$POSTGRES_PASSWORD\" = test-postgres ] && [ \"$$AUTHENTIK_SECRET_KEY\" = test-key= ]"]
+      interval: 2s
+    networks: [shared]
+    volumes:
+      - /srv/authentik/postgres:/data
+
+networks:
+  shared:
+    external: true

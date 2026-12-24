@@ -28,10 +28,11 @@
     { self, nixpkgs, ... }@inputs:
     let
       system = "x86_64-linux";
+      inherit (nixpkgs) lib;
       pkgs = nixpkgs.legacyPackages.${system};
       host =
         module:
-        nixpkgs.lib.nixosSystem {
+        lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [
             module
@@ -41,42 +42,55 @@
     in
     {
       # Named as Terraform names the VMs (terraform/main.tf).
-      nixosConfigurations.ip-valet = host ./hosts/ip-valet;
+      nixosConfigurations = {
+        authentik = host ./hosts/authentik;
+        ip-valet = host ./hosts/ip-valet;
+      };
 
       # The version flake.lock's nixpkgs has, for install.sh.
       packages.${system}.nixos-anywhere = pkgs.nixos-anywhere;
 
-      # CI builds each one as its own job (.github/workflows/nixos.yml).
-      checks.${system} = {
-        # The whole system, and the script that partitions its disk.
-        ip-valet = pkgs.linkFarm "ip-valet" {
-          inherit (self.nixosConfigurations.ip-valet.config.system.build) toplevel diskoScript;
-        };
-        # ip-valet's own configuration in a VM, with small stand-in stacks and
-        # an empty data disk: the first boots, the secrets, the nightly run
-        # and the alerts.
-        vm = pkgs.testers.runNixOSTest {
-          imports = [ ./tests/vm.nix ];
-          node.specialArgs = { inherit inputs; };
-        };
-        # Every stack's compose files, as the VM runs them.
-        compose =
-          pkgs.runCommand "check-compose"
-            {
-              nativeBuildInputs = [
-                pkgs.docker
-                pkgs.jq
-              ];
-              inherit (self.nixosConfigurations.ip-valet.config.system.build) stacks;
+      # What CI runs (.github/workflows/nixos.yml).
+      checks.${system} =
+        # <vm>: the whole system, and the script that partitions its disk.
+        lib.mapAttrs (
+          name: vm:
+          pkgs.linkFarm name {
+            inherit (vm.config.system.build) toplevel diskoScript;
+          }
+        ) self.nixosConfigurations
+        # <vm>-stacks: its stacks' compose files, as the VM runs them.
+        // lib.mapAttrs' (
+          name: vm:
+          lib.nameValuePair "${name}-stacks" (
+            pkgs.runCommand "check-${name}-stacks"
+              {
+                nativeBuildInputs = [
+                  pkgs.docker
+                  pkgs.jq
+                ];
+                inherit (vm.config.system.build) stacks;
+              }
+              ''
+                export HOME=$TMPDIR
+                bash ${./ci/check-stacks.sh} "$stacks"
+                cp -r ${./stacks + "/${name}"} ${name}
+                bash ${name}/ci/check-compose.sh
+                touch $out
+              ''
+          )
+        ) self.nixosConfigurations
+        # vm-<vm>: its configuration in a VM, with small stand-in stacks and an
+        # empty data disk.
+        // lib.mapAttrs' (
+          name: _:
+          lib.nameValuePair "vm-${name}" (
+            pkgs.testers.runNixOSTest {
+              imports = [ (./tests + "/${name}.nix") ];
+              node.specialArgs = { inherit inputs; };
             }
-            ''
-              export HOME=$TMPDIR
-              bash ${./ci/check-stacks.sh} "$stacks"
-              cp -r ${./stacks/ip-valet} ip-valet
-              bash ip-valet/ci/check-compose.sh
-              touch $out
-            '';
-      };
+          )
+        ) self.nixosConfigurations;
 
       formatter.${system} = pkgs.nixfmt;
     };

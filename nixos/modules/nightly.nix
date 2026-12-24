@@ -60,6 +60,11 @@ let
 in
 {
   options.cloud.nightly = {
+    startAt = mkOption {
+      type = types.str;
+      default = "05:00 America/New_York";
+      description = "When it runs, as systemd's OnCalendar takes it. The stacks are down meanwhile.";
+    };
     repo = mkOption {
       type = types.str;
       description = "The VM's Borg repository. It must exist: nothing here creates one.";
@@ -88,7 +93,7 @@ in
 
     systemd.services.nightly = {
       description = "Nightly backup, and a reboot for a new kernel";
-      startAt = "05:00 America/New_York";
+      inherit (cfg) startAt;
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
       unitConfig.RequiresMountsFor = [ "/srv" ];

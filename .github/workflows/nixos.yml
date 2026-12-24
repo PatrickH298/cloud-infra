@@ -22,11 +22,18 @@ defaults:
 
 jobs:
   build:
-    name: Build ip-valet
+    name: Build ${{ matrix.vm }}
+    strategy:
+      # One VM's failure says nothing about the other.
+      fail-fast: false
+      matrix:
+        vm: [authentik, ip-valet]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
+    env:
+      VM: ${{ matrix.vm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,9 +41,9 @@ jobs:
       - name: Install Nix
         run: ../ci/install-nix.sh
       - name: Build its system and disk script
-        run: nix build --print-build-logs --no-link --no-update-lock-file .#checks.x86_64-linux.ip-valet
-      - name: Check the stacks' compose files, as the VM runs them
-        run: nix build --print-build-logs --no-link --no-update-lock-file .#checks.x86_64-linux.compose
+        run: nix build --print-build-logs --no-link --no-update-lock-file ".#checks.x86_64-linux.$VM"
+      - name: Check its stacks' compose files, as the VM runs them
+        run: nix build --print-build-logs --no-link --no-update-lock-file ".#checks.x86_64-linux.$VM-stacks"
       - name: Check every .nix file is as nixfmt writes it (nix fmt fixes it)
         run: git ls-files -z '*.nix' | xargs -0 nix fmt -- --check
 
@@ -52,5 +59,7 @@ jobs:
           persist-credentials: false
       - name: Install Nix
         run: ../ci/install-nix.sh
-      - name: Run tests/vm.nix
-        run: nix build --print-build-logs --no-link --no-update-lock-file .#checks.x86_64-linux.vm
+      - name: Run tests/ip-valet.nix and tests/authentik.nix, side by side
+        run: >-
+          nix build --print-build-logs --no-link --no-update-lock-file --max-jobs 2
+          .#checks.x86_64-linux.vm-ip-valet .#checks.x86_64-linux.vm-authentik

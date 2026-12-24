@@ -1,0 +1,42 @@
+name: Stacks
+
+# What the VM test cannot do, with its small stand-ins: start the real images.
+# On a pull request that changes them, so not among the checks main requires:
+# look at it before merging one.
+
+on:
+  pull_request:
+    paths:
+      - nixos/stacks/authentik/**
+      - nixos/stacks/ingress/**
+      - .github/workflows/stacks.yml
+
+# Nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  authentik:
+    name: authentik smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: nixos/stacks/authentik
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its parents: HEAD^1 is main.
+          fetch-depth: 2
+
+      - name: What changed in authentik's own compose file, for an update of authentik
+        run: ci/upstream-changes.sh HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run ci/smoke-test.sh
+        run: ci/smoke-test.sh

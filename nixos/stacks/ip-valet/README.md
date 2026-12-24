@@ -363,9 +363,12 @@ merging deploys.
 | **authentik outpost** | `ghcr.io/goauthentik/proxy`, patches for the running line apart from the next line | Update authentik first: an outpost must never be newer than its server |
 | **postgres** | New digests of `postgres:18-alpine` (minor versions and image fixes) | Majors never come this way (below) |
 
-CI starts none of these images yet. The end-to-end smoke test is still in
-infra-ansible's copy of this stack, because it needs authentik beside it: it
-moves here with authentik. Until then, let the same update pass there first.
+CI starts them on the pull request (`ip-valet smoke test`, `ci/smoke-test.sh`),
+with the ingress and authentik beside them, and checks this README's promises
+end to end: the client certificates, the sign-in through authentik, a
+registration reaching the API, and each container's privileges and networks.
+`Build ip-valet` fails if the outpost is newer than
+[authentik](../authentik/README.md) here.
 
 After merging, for the API and sso-web:
 

@@ -117,9 +117,5 @@ jobs:
       - name: A rebuilt VM gets its disk, static IP and firewall back
         run: ../ci/check-plan.sh tfplan
 
-      # Temporary: terraform/nixos-test.tf's install runs nixos-anywhere.
-      - name: Install Nix
-        run: ../ci/install-nix.sh
-
       - name: terraform apply
         run: terraform apply -lock-timeout=10m tfplan

@@ -45,7 +45,6 @@ to `/srv/secrets` on the data disk.
 | `ci/` | Lint tool pins; the checks the plan runs: Lightsail IDs, and that a rebuilt VM gets its disk, static IP and firewall back | — |
 | `.github/workflows/` | `terraform.yml` (plan on pull requests, apply on `main`), `ci.yml` (lint) | — |
 | `bootstrap/` | Record of the one-time AWS account setup (IAM roles) | — |
-| `nixos-test/` | Temporary: a NixOS configuration and its install, for a throwaway VM ([The NixOS test](#the-nixos-test)) | is installed once, when the test VM is created |
 
 ## The VMs
 
@@ -229,24 +228,6 @@ rebuild too: change `blueprint_id`.
 **Removing a VM** fails the plan on purpose (`prevent_destroy` on its disk):
 remove the protection in its own pull request first, knowing the disk and
 everything on it will be deleted.
-
-## The NixOS test
-
-Temporary. Before the VMs move to NixOS, `terraform/nixos-test.tf` creates one
-more VM of ip-valet's size, `nixos-test`, and the apply turns it from
-Lightsail's Debian into NixOS with
-[nixos-anywhere](https://github.com/nix-community/nixos-anywhere)
-(`nixos-test/install.sh`). The apply's log says how it went: whether it
-installs with 2 GB of RAM and comes back from a reboot, and how much memory
-evaluating a configuration takes there. The VM has no data disk, no DNS and
-no secret, and costs $12/month, billed by the hour, while it exists.
-
-The install runs once per instance. If it fails, the next apply tries it
-again, which only works while the VM still runs Debian.
-
-To end the test, remove `terraform/nixos-test.tf`, `nixos-test/`,
-`ci/install-nix.sh`, this section, and the steps marked temporary in
-`.github/workflows/`: the apply deletes the VM.
 
 ## Security notes
 

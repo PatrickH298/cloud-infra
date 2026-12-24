@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+    # Renovate merges this one's daily update overnight, with nobody watching
+    # (renovate.json). Terraform does not read it, but an apply would also
+    # carry out whatever else has changed since the last one.
+    paths-ignore: [nixos/flake.lock]
 
 # Nothing by default; each job asks for what it needs.
 permissions: {}

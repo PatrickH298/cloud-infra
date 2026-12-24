@@ -34,8 +34,19 @@ Debian until December 2026, managed by Ansible.
   newest 30 archives. Then it reboots if a deployment brought a new kernel. If
   anything failed, it does not reboot, and sends a Pushover. authentik's is at
   04:30, so it is back up when ip-valet starts.
-- **Updates**: Renovate proposes NixOS (`flake.lock`, weekly) and each image as
-  pull requests. None merges itself.
+- **Updates** come from Renovate (`renovate.json`) as pull requests. Only the
+  daily `flake.lock` update merges itself.
+  - Every day, one pull request moves every flake input in `flake.lock`:
+    NixOS's updates come that way. Renovate merges it between 22:00 and 03:00
+    New York time, once every CI check has passed, so the VMs switch at night,
+    and a new kernel gets its reboot from that night's run. Renovate runs
+    about every 4 hours, so the window holds at least one run. The merge
+    applies no Terraform.
+  - Each image has its own pull request, for you to merge.
+  - NixOS's next release (`nixos-27.05`) waits on the Dependency Dashboard
+    issue until you tick it there. Its pull request may come without the
+    `flake.lock` to match, which CI refuses: run `nix flake update nixpkgs`
+    here, on its branch, and push the new `flake.lock`.
 - **Alerts** (`modules/alerts.nix`): a Pushover, end-to-end encrypted, when a
   stack, the nightly run, Docker or comin fails. healthchecks.io notices a VM
   that is down.

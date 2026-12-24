@@ -10,8 +10,8 @@
 # Each must be replaced, or created when it is already gone from the state
 # (an apply that stopped half-way detached it).
 #
-# A VM that runs NixOS (terraform/nixos.tf) must also be installed again, and
-# started once its disk is attached: the new instance is stock Debian.
+# NixOS must also be installed again, and the VM started once its disk is
+# attached (terraform/nixos.tf): the new instance is stock Debian.
 #
 # Run from terraform/ after `terraform plan -out=tfplan`. It prints resource
 # addresses only, never values.
@@ -29,11 +29,9 @@ fi
 
 failed=0
 for vm in "${rebuilt[@]}"; do
-  resources=(aws_lightsail_disk_attachment.data aws_lightsail_static_ip_attachment.vm aws_lightsail_instance_public_ports.vm)
-  if jq -e --arg vm "$vm" '.planned_values.root_module.resources[]? | select(.type == "terraform_data" and .name == "nixos_install" and .index == $vm)' <<<"$plan" >/dev/null; then
-    resources+=(terraform_data.nixos_install terraform_data.nixos_start)
-  fi
-  for resource in "${resources[@]}"; do
+  for resource in \
+    aws_lightsail_disk_attachment.data aws_lightsail_static_ip_attachment.vm aws_lightsail_instance_public_ports.vm \
+    terraform_data.nixos_install terraform_data.nixos_start; do
     address="${resource}[\"${vm}\"]"
     if jq -e --arg address "$address" '.resource_changes[]? | select(.address == $address and any(.change.actions[]; . == "create"))' <<<"$plan" >/dev/null; then
       echo "$vm is rebuilt, and $address is created for the new instance."

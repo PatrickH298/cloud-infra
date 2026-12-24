@@ -1,0 +1,33 @@
+# Loaded by smoke-test.sh over the ingress, as a VM's own compose.override.yaml
+# would be.
+#
+# Two networks of a VM's own:
+#  - edge-example, for one application alone (docs/adding-a-service.md, "A
+#    network of its own"; ip-valet's are built the same way);
+#  - aaa-ci-route-out, with a route out, named to sort before "edge". Without
+#    gw_priority on edge, Docker would give it Traefik's default route and
+#    publish ports 80 and 443 through it.
+#
+# And the ports on the loopback address alone, where the test connects: some of
+# GitHub's runners listen on 127.0.0.2:443 themselves (their egress proxy), and
+# Docker cannot publish a port on every address when one of them has it taken.
+services:
+  traefik:
+    ports: !override
+      - 127.0.0.1:80:8080
+      - 127.0.0.1:443:8443
+    networks:
+      edge-example:
+        ipv4_address: 172.30.253.2
+      aaa-ci-route-out: {}
+
+networks:
+  edge-example:
+    name: edge-example
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.253.0/24
+          ip_range: 172.30.253.128/25
+  aaa-ci-route-out:
+    name: aaa-ci-route-out

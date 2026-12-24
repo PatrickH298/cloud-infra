@@ -1,13 +1,12 @@
 # Per VM: the instance, its data disk at /srv, a static IPv4 address and the
 # Lightsail firewall.
 #
-# Rebuilding a VM (a changed first-boot script, generation, blueprint or
-# bundle): Terraform detaches the disk (the provider stops the instance
-# first, so it shuts down cleanly), destroys the instance, creates the new one
-# and attaches the disk again. Pi's setup run mounts it (on a NixOS VM, the
-# apply installs the system first: nixos.tf), and the stacks come back with
-# their state. The static IPv4 address stays; the IPv6 address
-# changes and the AAAA records follow in the same apply.
+# Rebuilding a VM (a changed generation, blueprint or bundle): Terraform
+# detaches the disk (the provider stops the instance first, so it shuts down
+# cleanly), destroys the instance, creates the new one, installs NixOS on it
+# (nixos.tf) and attaches the disk again. The stacks come back with their
+# state. The static IPv4 address stays; the IPv6 address changes and the AAAA
+# records follow in the same apply.
 #
 # Lightsail drops the disk attachment, the static IP attachment and the
 # firewall with the old instance, and the provider deletes an instance
@@ -46,18 +45,8 @@ resource "aws_lightsail_instance" "vm" {
   bundle_id         = each.value.bundle_id
   ip_address_type   = "dualstack"
   user_data         = local.user_data[each.key]
-  # No key_pair_name: Lightsail's default key is installed at launch, and
-  # first-boot stops sshd from reading it (keys come from ssh-pubkeys only).
-  # On a NixOS VM the install replaces it with everything else.
-
-  lifecycle {
-    precondition {
-      # EC2's limit; Lightsail documents none. Shrink host/first-boot.sh
-      # rather than finding out at apply time.
-      condition     = length(local.user_data[each.key]) <= 16384
-      error_message = "user_data for ${each.key} is ${length(local.user_data[each.key])} bytes, over 16 KiB."
-    }
-  }
+  # No key_pair_name: Lightsail's default key is installed at launch, and the
+  # NixOS install replaces it with everything else.
 }
 
 resource "aws_lightsail_disk_attachment" "data" {
@@ -98,8 +87,7 @@ resource "aws_lightsail_static_ip_attachment" "vm" {
 }
 
 # The whole firewall: Lightsail closes every port not listed. SSH is open to
-# everyone, keys only (first-boot, then infra-ansible's sshd role; or
-# nixos/modules/base.nix); 80 and 443 go to Traefik.
+# everyone, keys only (nixos/modules/base.nix); 80 and 443 go to Traefik.
 resource "aws_lightsail_instance_public_ports" "vm" {
   for_each = local.vms
 

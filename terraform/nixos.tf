@@ -1,4 +1,4 @@
-# The VMs with nixos = true in main.tf: NixOS, from nixos/ in this repository.
+# What runs on the VMs: NixOS, from nixos/ in this repository.
 # Lightsail has no NixOS image, so each starts as Debian, and this apply
 # replaces it, once per instance (an instance's ARN is new with every one):
 #
@@ -13,12 +13,8 @@
 # After that the VM follows main by itself (nixos/modules/deploy.nix), and
 # Terraform does not touch its system again.
 
-locals {
-  nixos_vms = { for name, vm in local.vms : name => vm if vm.nixos }
-}
-
 resource "terraform_data" "nixos_install" {
-  for_each = local.nixos_vms
+  for_each = local.vms
 
   triggers_replace = [aws_lightsail_instance.vm[each.key].arn]
 
@@ -35,13 +31,13 @@ resource "terraform_data" "nixos_install" {
         file("${path.module}/../nixos/secrets/${each.key}.yaml"),
         "recipient: ${regex("&${each.key} (\\S+)", file("${path.module}/../nixos/.sops.yaml"))[0]}\n",
       )
-      error_message = "nixos/secrets/${each.key}.yaml is not encrypted to ${each.key}'s key in nixos/.sops.yaml: the VM could not read its secrets (nixos/README.md, \"Moving a VM\")."
+      error_message = "nixos/secrets/${each.key}.yaml is not encrypted to ${each.key}'s key in nixos/.sops.yaml: the VM could not read its secrets (nixos/README.md, \"Secrets\")."
     }
   }
 }
 
 resource "terraform_data" "nixos_start" {
-  for_each = local.nixos_vms
+  for_each = local.vms
 
   triggers_replace = [aws_lightsail_instance.vm[each.key].arn]
 

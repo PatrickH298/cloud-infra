@@ -24,7 +24,7 @@
 resource "aws_lightsail_disk" "data" {
   for_each = local.vms
 
-  name              = "${each.key}-data"
+  name              = "${local.lightsail_names[each.key]}-data"
   size_in_gb        = each.value.disk_size_gb
   availability_zone = local.availability_zone
 
@@ -39,7 +39,7 @@ resource "aws_lightsail_disk" "data" {
 resource "aws_lightsail_instance" "vm" {
   for_each = local.vms
 
-  name              = each.key
+  name              = local.lightsail_names[each.key]
   availability_zone = local.availability_zone
   blueprint_id      = local.blueprint_id
   bundle_id         = each.value.bundle_id
@@ -69,7 +69,7 @@ resource "aws_lightsail_disk_attachment" "data" {
 resource "aws_lightsail_static_ip" "vm" {
   for_each = local.vms
 
-  name = "${each.key}-ipv4"
+  name = "${local.lightsail_names[each.key]}-ipv4"
 }
 
 resource "aws_lightsail_static_ip_attachment" "vm" {

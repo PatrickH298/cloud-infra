@@ -17,7 +17,7 @@ services:
   # Management, signal and the sign-in service (Dex), in one process.
   server:
     image: netbirdio/netbird-server:0.85.1@sha256:8d678300c3fce70c627a86e44b3878bfc1ed491be21cc2cfb397aaae231fb6d8
-    # A uid of its own: /srv/netbird belongs to it (hosts/headscale/stacks.nix).
+    # A uid of its own: /srv/netbird belongs to it (hosts/netbird/stacks.nix).
     user: "1502:1502"
     read_only: true
     cap_drop: [ALL]
@@ -72,7 +72,7 @@ services:
       traefik.enable: "true"
       # Devices: gRPC, with streams that stay open as long as the device is
       # connected. So no read timeout on this VM's ingress
-      # (hosts/headscale/stacks.nix), and no WAF on these two paths
+      # (hosts/netbird/stacks.nix), and no WAF on these two paths
       # (stacks/ingress/traefik/dynamic/crowdsec.yaml): it would wait for the
       # stream's end.
       traefik.http.routers.netbird-grpc.rule: >-

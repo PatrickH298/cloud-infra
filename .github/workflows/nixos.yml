@@ -27,7 +27,7 @@ jobs:
       # One VM's failure says nothing about the others.
       fail-fast: false
       matrix:
-        vm: [authentik, headscale, ip-valet, netbird-relay]
+        vm: [authentik, ip-valet, netbird, netbird-relay]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -61,8 +61,8 @@ jobs:
           persist-credentials: false
       - name: Install Nix
         run: ../ci/install-nix.sh
-      - name: Run tests/ip-valet.nix, authentik.nix, headscale.nix and netbird-relay.nix, two at a time
+      - name: Run tests/ip-valet.nix, authentik.nix, netbird.nix and netbird-relay.nix, two at a time
         run: >-
           nix build --print-build-logs --no-link --no-update-lock-file --max-jobs 2
           .#checks.x86_64-linux.vm-ip-valet .#checks.x86_64-linux.vm-authentik
-          .#checks.x86_64-linux.vm-headscale .#checks.x86_64-linux.vm-netbird-relay
+          .#checks.x86_64-linux.vm-netbird .#checks.x86_64-linux.vm-netbird-relay

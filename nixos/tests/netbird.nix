@@ -1,16 +1,16 @@
-# What the headscale VM (hosts/headscale) has of its own, in a VM with its data
+# What the netbird VM (hosts/netbird) has of its own, in a VM with its data
 # disk: NetBird's secrets and state, its archives' name and the time of its
 # nightly run. And what a VM without containers so far needs to start with them.
 # ip-valet.nix tests what every VM has. machine.nix has what stands in for the
 # outside, and stacks/netbird/ci/smoke-test.sh runs the real NetBird.
 {
-  name = "headscale";
+  name = "netbird";
 
   nodes.machine =
     { config, lib, ... }:
     {
       imports = [
-        ../hosts/headscale
+        ../hosts/netbird
         ./machine.nix
         ./stacks.nix
       ];
@@ -39,12 +39,10 @@
     machine.start(allow_reboot=True)
     machine.wait_for_unit("multi-user.target")
     attach_data_disk()
-    # Headscale kept its state on it, and Docker nothing.
+    # Docker has kept nothing on it.
     machine.succeed(
         "mount /dev/vdb /mnt",
         "rm -r /mnt/docker",
-        "install -d -m 0700 -o 1501 /mnt/headscale",
-        "touch /mnt/headscale/db.sqlite",
         "umount /mnt",
     )
     machine.reboot()
@@ -75,7 +73,7 @@
         names = archives()
         assert len(names) == 1 and names[0].startswith("netbird-"), names
         files = machine.succeed(f"borg-run list --short ::{names[0]}").splitlines()
-        for path in ["srv/netbird/healthy", "srv/secrets/netbird.env", "srv/secrets/age.key", "srv/headscale/db.sqlite"]:
+        for path in ["srv/netbird/healthy", "srv/secrets/netbird.env", "srv/secrets/age.key"]:
             assert path in files, f"{path} is not in the archive"
   '';
 }

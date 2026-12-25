@@ -52,11 +52,11 @@ in
   };
 
   # Their own file, because they were made without the key that opens
-  # headscale.yaml.
+  # netbird.yaml.
   sops.secrets =
     lib.genAttrs [ "netbird-relay-secret" "netbird-session-key" "netbird-store-key" ]
       (_: {
-        sopsFile = ../../secrets/headscale-netbird.yaml;
+        sopsFile = ../../secrets/netbird-server.yaml;
       });
 
   # `sudo netbird-setup`, once (stacks/netbird/README.md, "Setting up").

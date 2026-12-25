@@ -1,4 +1,4 @@
-# Stands in for NetBird in tests/headscale.nix: healthy only once the secrets are
+# Stands in for NetBird in tests/netbird.nix: healthy only once the secrets are
 # in its environment and it can write its state as its own user.
 name: netbird
 

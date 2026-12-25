@@ -21,9 +21,8 @@ to it. CI builds it first, so merge only once it has passed.
 | `tests/` | Each VM's configuration in a VM: the first boots, the secrets, the nightly run, the alerts. And the ingress with its real images |
 | `install.sh`, `start.sh` | What Terraform runs on a new VM |
 
-The VMs are ip-valet (it calls itself `bytebandit`), authentik and headscale (it
-calls itself `netbird`, which it runs since December 2026). The first two ran
-Debian until then, managed by Ansible.
+The VMs are ip-valet (it calls itself `bytebandit`), authentik and netbird.
+The first two ran Debian until December 2026, managed by Ansible.
 
 ## How a VM runs
 
@@ -116,8 +115,7 @@ git config diff.sops.textconv "nix shell nixpkgs#sops -c sops decrypt"
 | `pushover-token`, `pushover-user`, `pushover-e2ee-key` | Pushover's application token, your user key, and the end-to-end key in your Pushover apps |
 | `cloudflare-dns-token` | Traefik's Cloudflare token, for the wildcard certificate |
 | `authentik-env` | authentik's, as the lines of one file ([its README](stacks/authentik/README.md#secrets)) |
-| `netbird-*` | NetBird's, in a file of their own, `secrets/headscale-netbird.yaml` ([its README](stacks/netbird/README.md#secrets)) |
-| `headscale-oidc-client-secret` | Headscale's, which nothing uses any more |
+| `netbird-*` | NetBird's, in a file of their own, `secrets/netbird-server.yaml` ([its README](stacks/netbird/README.md#secrets)) |
 | `ipvalet-*` | ip-valet's ([its README](stacks/ip-valet/README.md#secrets)) |
 
 ## A new VM
@@ -125,50 +123,50 @@ git config diff.sops.textconv "nix shell nixpkgs#sops -c sops decrypt"
 Its key, its secrets and its place for backups come first, in the pull request
 that adds it to `terraform/main.tf`: the plan fails until its secrets are
 encrypted to its key. On your workstation, in this directory, for a VM called
-`headscale`:
+`netbird`:
 
 1. **Its key.** Keep the file until step 6. The second command prints the public
    half, which replaces `age1replace-me` in `.sops.yaml`:
 
    ```bash
-   nix shell nixpkgs#age -c age-keygen -pq -o ~/headscale-age.key
+   nix shell nixpkgs#age -c age-keygen -pq -o ~/netbird-age.key
    ```
 
    ```bash
-   nix shell nixpkgs#age -c age-keygen -y ~/headscale-age.key
+   nix shell nixpkgs#age -c age-keygen -y ~/netbird-age.key
    ```
 
 2. **Its backups.** In Hetzner's console, a new sub-account of the Storage Box
    with its own directory, SSH and external reachability. Its number goes where
-   `hosts/headscale/default.nix` says `subN`. Then an SSH key for it, which
+   `hosts/netbird/default.nix` says `subN`. Then an SSH key for it, which
    the last command installs with the sub-account's password:
 
    ```bash
-   ssh-keygen -t ed25519 -N "" -C headscale -f ~/headscale-borg
+   ssh-keygen -t ed25519 -N "" -C netbird -f ~/netbird-borg
    ```
 
    ```bash
-   ssh-copy-id -p 23 -s -i ~/headscale-borg.pub u651803-subN@u651803-subN.your-storagebox.de
+   ssh-copy-id -p 23 -s -i ~/netbird-borg.pub u651803-subN@u651803-subN.your-storagebox.de
    ```
 
 3. **Its heartbeat.** A new check in healthchecks.io, with a period of 5 minutes.
 4. **Its secrets.** The first command opens them in your editor, to replace every
    `replace-me` ([Secrets](#secrets) says what each is; `borg-ssh-key` is
-   `~/headscale-borg`, the whole file; a long new passphrase, which your password
+   `~/netbird-borg`, the whole file; a long new passphrase, which your password
    manager keeps too; Pushover's three are the same as in `authentik.yaml`). The
    second encrypts them to the VM's key as well:
 
    ```bash
-   nix shell nixpkgs#sops -c sops secrets/headscale.yaml
+   nix shell nixpkgs#sops -c sops secrets/netbird.yaml
    ```
 
    ```bash
-   nix shell nixpkgs#sops -c sops updatekeys secrets/headscale.yaml
+   nix shell nixpkgs#sops -c sops updatekeys secrets/netbird.yaml
    ```
 
 5. **Merge**, once every check has passed. The apply creates the VM, installs it,
    and then waits 20 minutes for it to answer, which it does only after step 6.
-6. **Its data disk**, once the apply's log says `waiting for headscale to
+6. **Its data disk**, once the apply's log says `waiting for netbird to
    answer`. Nothing here ever formats a disk, so this is by hand. `lsblk` shows
    which one it is: the 8 GB one, without partitions. If that is not
    `nvme1n1`, change the second command.
@@ -182,7 +180,7 @@ encrypted to its key. On your workstation, in this directory, for a VM called
    ```
 
    ```bash
-   ssh admin@netbird.holderhub.net 'sudo udevadm settle && { mountpoint -q /srv || sudo mount /srv; } && sudo install -d -m 0700 /srv/secrets && sudo install -m 0400 /dev/stdin /srv/secrets/age.key' < ~/headscale-age.key
+   ssh admin@netbird.holderhub.net 'sudo udevadm settle && { mountpoint -q /srv || sudo mount /srv; } && sudo install -d -m 0700 /srv/secrets && sudo install -m 0400 /dev/stdin /srv/secrets/age.key' < ~/netbird-age.key
    ```
 
    ```bash
@@ -197,7 +195,7 @@ encrypted to its key. On your workstation, in this directory, for a VM called
    ssh -t admin@netbird.holderhub.net 'sudo borg-run init --encryption repokey-blake2 && sudo borg-run key export && sudo systemctl start nightly && systemctl --failed'
    ```
 
-Then delete `~/headscale-age.key` and `~/headscale-borg`: the VM has both, and
+Then delete `~/netbird-age.key` and `~/netbird-borg`: the VM has both, and
 the first is in its backups. `Build <vm>` joins the checks that `main` requires.
 
 ## Rebuilding a VM
@@ -258,15 +256,15 @@ a disk. This has not been rehearsed:
 In this directory:
 
 ```bash
-nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet}
+nix build .#checks.x86_64-linux.{authentik,ip-valet,netbird}
 ```
 
 ```bash
-nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet}-stacks
+nix build .#checks.x86_64-linux.{authentik,ip-valet,netbird}-stacks
 ```
 
 ```bash
-nix build .#checks.x86_64-linux.vm-{authentik,headscale,ip-valet}
+nix build .#checks.x86_64-linux.vm-{authentik,ip-valet,netbird}
 ```
 
 ```bash

@@ -29,7 +29,7 @@ cp -R ../ingress "$work/ingress"
 mkdir -p "$work/ingress/traefik/client-ca"
 DOCKER_GID=$(getent group docker | cut -d: -f3)
 export DOCKER_GID
-# As hosts/headscale/stacks.nix sets it.
+# As hosts/netbird/stacks.nix sets it.
 export READ_TIMEOUT=0s
 SMOKE_HOST_GATEWAY=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
 export SMOKE_HOST_GATEWAY
@@ -51,7 +51,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- the host, as hosts/headscale leaves it -----------------------------------
+# --- the host, as hosts/netbird leaves it -----------------------------------
 sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /srv/secrets
 sudo install -d -m 0700 -o 1502 -g 1502 /srv/netbird
 (

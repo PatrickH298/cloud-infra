@@ -1,7 +1,8 @@
 # Headscale: the coordination server of a private network of Tailscale
 # clients. It tells the devices of each other and hands out their addresses;
 # their traffic goes from device to device, encrypted between them, or
-# through a relay (DERP) where no direct way is found.
+# through one of Tailscale's public relays (DERP) where no direct way is found,
+# never through this VM.
 #
 # - It answers on 443 itself, with a Let's Encrypt certificate it gets and
 #   renews through port 80. No Traefik: nothing else runs here, and Tailscale
@@ -63,22 +64,13 @@ in
       noise.private_key_path = "${state}/noise_private.key";
       database.sqlite.path = "${state}/db.sqlite";
 
-      derp = {
-        # A relay of our own, for this network's devices alone. Tailscale's
-        # public relays stay in the list (the module's default): each device
-        # uses the nearest, and one is there while this VM is down. Headscale
-        # does not start without that list, which it fetches from Tailscale:
-        # should that fail, it tries again every 5 seconds.
-        server = {
-          enabled = true;
-          region_id = 999;
-          region_code = "holderhub";
-          region_name = "holderhub.net";
-          verify_clients = true;
-          stun_listen_addr = "[::]:3478";
-          private_key_path = "${state}/derp_server_private.key";
-        };
-      };
+      # No relay on this VM: what a relay passes on counts against the VM's
+      # traffic allowance. Where two devices find no direct way, Tailscale's
+      # public relays pass their traffic on, still encrypted between the two.
+      # Headscale fetches the list of them from Tailscale (the module's
+      # default) and does not start without it: should that fail, it tries
+      # again every 5 seconds.
+      derp.server.enabled = false;
 
       dns = {
         # <device>.tailnet.holderhub.net, inside the network only: there is no
@@ -151,8 +143,5 @@ in
       80
       443
     ];
-    # STUN, with which devices behind a router learn their public address.
-    # Terraform opens it in Lightsail's firewall too (terraform/main.tf).
-    allowedUDPPorts = [ 3478 ];
   };
 }

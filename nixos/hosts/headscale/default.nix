@@ -5,6 +5,7 @@
 {
   imports = [
     ../../modules
+    ../../modules/lightsail.nix
     ./stacks.nix
   ];
 

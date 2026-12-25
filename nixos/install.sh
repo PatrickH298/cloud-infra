@@ -71,7 +71,7 @@ lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
 # nixos-anywhere packs its installer's initrd with cpio.
 command -v cpio >/dev/null || { sudo apt-get -q update && sudo apt-get -qy install cpio; } </dev/null >/dev/null
 REMOTE
-# The disk modules/lightsail.nix partitions. A second one would be the data
+# The disk modules/system-disk.nix partitions. A second one would be the data
 # disk, which must not be there yet.
 disks=$(debian lsblk -dno NAME,TYPE | awk '$2 == "disk" { print $1 }')
 [[ $disks == nvme0n1 ]] || die "expected the system disk alone, as nvme0n1, and found: ${disks//$'\n'/ }"

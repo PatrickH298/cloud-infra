@@ -91,7 +91,7 @@ services:
 
   # Static pages that talk to the server's API from the browser.
   dashboard:
-    image: netbirdio/dashboard:v2.102.1-rootless@sha256:de280a2af7924073aedcec8d9dd33c283dcd6e4a3f348210bda59d4c9b7324a2
+    image: netbirdio/dashboard:v2.103.1-rootless@sha256:8b7b6338b9a571a686760e3c27cf069d3987082c5eb9e6df914944d45556d0e9
     # Runs as 10001. Its root filesystem is writable: at its start it writes
     # the settings below into its pages.
     cap_drop: [ALL]

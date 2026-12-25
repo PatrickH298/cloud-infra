@@ -8,9 +8,11 @@ service on its own VM (`hosts/headscale/`), at `https://headscale.holderhub.net`
 - **Names.** A device is `<device>.tailnet.holderhub.net` to the others. Those
   names exist inside the network only. Devices keep their own DNS servers for
   everything else.
-- **Relays.** Where two devices find no direct way, a relay passes their encrypted
-  traffic on: this VM, or one of Tailscale's public ones, whichever is nearest. Headscale fetches the list
-  of public ones from Tailscale when it starts, and does not start without it.
+- **Relays.** Where two devices find no direct way, one of Tailscale's public relays
+  passes their encrypted traffic on. This VM never does: it would count against the
+  VM's traffic allowance. Headscale fetches the list of relays from Tailscale when it
+  starts, and does not start without it.
+  `tailscale status` on a device says `direct` or `relay` for each one it talks to.
 - **Access** is by group, and blocked unless a rule allows it
   ([Who reaches what](#who-reaches-what)).
 - **When it is down**, connected devices stay connected to each other, but none can

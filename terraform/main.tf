@@ -45,8 +45,6 @@ locals {
       dns_records = [
         { name = "headscale", types = ["A", "AAAA"], cutover = false },
       ]
-      # STUN, for Headscale's own relay (nixos/hosts/headscale/headscale.nix).
-      udp_ports = [3478]
     }
 
     ip-valet = {

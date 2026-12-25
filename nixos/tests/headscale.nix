@@ -6,9 +6,8 @@
 # - Without the data disk nothing starts that would write state.
 # - Headscale starts while authentik is down, and devices join by command.
 # - With authentik there, a new device's link leads to its sign-in page.
-# - The devices reach each other, through the VM's own relay, as far as the
-#   policy lets them. A new policy applies at a reload, and a broken one sends
-#   an alert and changes nothing.
+# - The devices reach each other, as far as the policy lets them. A new policy
+#   applies at a reload, and a broken one sends an alert and changes nothing.
 # - The nightly run stops Headscale, backs up its state and starts it again,
 #   and the devices are still in the network.
 {
@@ -76,7 +75,19 @@
         tls_letsencrypt_hostname = lib.mkForce "";
         tls_cert_path = "${cert}/cert.pem";
         tls_key_path = "${cert}/key.pem";
-        derp.urls = lib.mkForce [ ];
+        # In place of Tailscale's public relays, without which devices do not
+        # find each other. The real VM relays nothing.
+        derp = {
+          urls = lib.mkForce [ ];
+          server = {
+            enabled = lib.mkForce true;
+            region_id = 999;
+            region_code = "test";
+            region_name = "test";
+            verify_clients = true;
+            stun_listen_addr = "[::]:3478";
+          };
+        };
         oidc.issuer = lib.mkForce "http://127.0.0.1:8081/application/o/headscale/";
       };
 
@@ -145,7 +156,7 @@
         machine.succeed("curl -fsS https://headscale.holderhub.net/health")
         machine.succeed("journalctl -u headscale | grep 'falling back to CLI based authentication'")
         assert machine.succeed("stat -c '%U %u %a' /srv/headscale").split() == ["headscale", "1501", "700"]
-        machine.succeed("cd /srv/headscale && test -s db.sqlite -a -s noise_private.key -a -s derp_server_private.key")
+        machine.succeed("cd /srv/headscale && test -s db.sqlite -a -s noise_private.key")
 
     with subtest("Devices join by command, and reach each other"):
         for name, device in [("patrick", "laptop"), ("alice", "phone")]:
@@ -159,7 +170,7 @@
         reach()
         status = json.loads(machine.succeed(tailscale("laptop", "status --json")))
         assert status["Self"]["DNSName"] == "laptop.tailnet.holderhub.net.", status["Self"]
-        assert status["Self"]["Relay"] == "holderhub", status["Self"]
+        assert status["Self"]["Relay"] == "test", status["Self"]
 
     with subtest("The policy: in no group, alice reaches the shared server, and not an admin's device"):
         assert gets_through("phone", "server")

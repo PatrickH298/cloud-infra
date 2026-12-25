@@ -4,7 +4,7 @@
 # CrowdSec.
 #
 # What this VM does not do is relay: the devices' traffic goes from one to the
-# other, or through the relay on Nexus (config.yaml).
+# other, or through the relay at OVH (config.yaml).
 name: netbird
 
 x-logging: &logging

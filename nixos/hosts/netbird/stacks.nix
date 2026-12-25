@@ -44,7 +44,7 @@ in
     secrets."/srv/secrets/netbird.env" = {
       uid = 0;
       content = ''
-        NB_AUTH_SECRET=${placeholder.netbird-relay-secret}
+        NB_AUTH_SECRET=${placeholder.netbird-relay-auth-secret}
         NB_STORE_ENCRYPTION_KEY=${placeholder.netbird-store-key}
         NB_IDP_SESSION_COOKIE_ENCRYPTION_KEY=${placeholder.netbird-session-key}
       '';
@@ -54,10 +54,13 @@ in
   # Their own file, because they were made without the key that opens
   # netbird.yaml.
   sops.secrets =
-    lib.genAttrs [ "netbird-relay-secret" "netbird-session-key" "netbird-store-key" ]
-      (_: {
-        sopsFile = ../../secrets/netbird-server.yaml;
-      });
+    lib.genAttrs [ "netbird-session-key" "netbird-store-key" ] (_: {
+      sopsFile = ../../secrets/netbird-server.yaml;
+    })
+    // {
+      # The relay's VM reads it too (hosts/netbird-relay).
+      netbird-relay-auth-secret.sopsFile = ../../secrets/netbird-relay-auth.yaml;
+    };
 
   # `sudo netbird-setup`, once (stacks/netbird/README.md, "Setting up").
   environment.systemPackages = [

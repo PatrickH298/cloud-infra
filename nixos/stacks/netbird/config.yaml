@@ -9,12 +9,13 @@ server:
   logFile: "console"
   dataDir: "/var/lib/netbird/"
 
-  # Where two devices find no direct way, the relay on Nexus passes their
-  # traffic on, still encrypted between the two. Naming one here turns off the
-  # server's own, which would count against this VM's traffic allowance.
+  # Where two devices find no direct way, the relay at OVH
+  # (hosts/netbird-relay) passes their traffic on, still encrypted between the
+  # two. Naming one here turns off the server's own, which would count against
+  # this VM's traffic allowance.
   relays:
     addresses:
-      - "rels://netbird-relay.holderhub.net:33080"
+      - "rels://netbird-relay.holderhub.net:443"
     credentialsTTL: "24h"
   # What tells a device its public address, so that others find a direct way
   # to it. Cloudflare's, free and open to all. It sees the address, and none

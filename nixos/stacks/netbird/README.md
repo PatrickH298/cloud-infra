@@ -8,8 +8,9 @@ directly, encrypted between them. The dashboard is
 - **Access** is by group, and nothing reaches anything unless a rule in the dashboard
   allows it. The groups are authentik's. The rules are not in this repository, which
   is public.
-- **This VM relays nothing.** Where two devices find no direct way, the relay on Nexus
-  passes their encrypted traffic on (`config.yaml`).
+- **This VM relays nothing.** Where two devices find no direct way, the
+  [relay at OVH](../../README.md#the-vm-at-ovh) passes their encrypted traffic on
+  (`config.yaml`).
 - **When it is down**, connected devices stay connected to each other, but none can
   join, and changes do not reach them.
 
@@ -80,9 +81,12 @@ In `secrets/netbird-server.yaml`, encrypted to the same keys as `netbird.yaml`:
 
 | Secret | What |
 | --- | --- |
-| `netbird-relay-secret` | Shared with the relay on Nexus, which takes only devices that this server sent. Change both together |
 | `netbird-store-key` | Encrypts parts of the database. Without it the database is of no use: never change it |
 | `netbird-session-key` | Encrypts the sign-in service's cookies |
+
+The secret it shares with the relay, which takes only devices that this server sent,
+is `netbird-relay-auth-secret` in `secrets/netbird-relay-auth.yaml`. Both VMs read
+that file, so a change reaches both.
 
 authentik's client secret is not here: `netbird-setup` puts it in the database.
 

@@ -26,22 +26,22 @@ Set up once, in authentik's admin interface:
 
 1. **Directory → Groups:** a group `Headscale`, with you in it or in a child group
    of it.
-2. **Customization → Property Mappings → Create → Scope Mapping:** name
-   `Headscale groups`, scope name `groups`, and this expression. Without it,
-   authentik names only the groups a person is in directly, and Headscale refuses
-   members of the child groups:
-
-   ```python
-   return {"groups": [group.name for group in request.user.all_groups()]}
-   ```
-
-3. **Applications → Applications → New Application:** name `Headscale`, slug
+2. **Applications → Applications → New Application:** name `Headscale`, slug
    `headscale`; provider type OAuth2/OpenID; client type *Confidential*, client ID
    `headscale` in place of the generated one; redirect URI, *Strict*,
    `https://headscale.holderhub.net/oidc/callback`; any signing key; no encryption
-   key. Under *Advanced protocol settings*, add `Headscale groups` to the selected
-   scopes. Its client secret is `headscale-oidc-client-secret` in
-   `secrets/headscale.yaml`.
+   key. Under *Advanced protocol settings*, replace authentik's
+   own `profile` mapping in the selected scopes with
+   `profile-including-group-heirarchy`. Its client secret is
+   `headscale-oidc-client-secret` in `secrets/headscale.yaml`.
+
+authentik's own mapping names only the groups a person is in directly, so Headscale
+would refuse members of the child groups. The other one (*Customization → Property
+Mappings*) is the same, but for this line:
+
+```python
+"groups": [group.name for group in request.user.all_groups()],
+```
 
 Headscale asks authentik for its settings only when it starts. If authentik does not
 answer then, Headscale runs without it, and a new device's sign-in page shows a

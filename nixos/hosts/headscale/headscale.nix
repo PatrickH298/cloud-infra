@@ -98,17 +98,10 @@ in
         # An outage of authentik must not take the network down with it.
         only_start_if_oidc_is_available = false;
         # Only members of this authentik group, its child groups' included.
-        # Without it, everyone with an account there could join. authentik's
-        # "profile" names only the groups a person is in directly; "groups" is
-        # a mapping of our own there, which adds their parents
-        # (docs/headscale.md, "authentik").
+        # Without it, everyone with an account there could join. The names
+        # come from the provider's "profile" mapping, which has to add the
+        # parents of a person's groups (docs/headscale.md, "authentik").
         allowed_groups = [ "Headscale" ];
-        scope = [
-          "openid"
-          "profile"
-          "email"
-          "groups"
-        ];
         # authentik calls no address verified by default. Nothing here goes
         # by the address: a person is their authentik id.
         email_verified_required = false;

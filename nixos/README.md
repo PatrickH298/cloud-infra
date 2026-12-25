@@ -245,11 +245,17 @@ start.
 
 2. **Its secrets.** Make a check in healthchecks.io, with a period of 5 minutes.
    The first command opens the secrets, to replace every `replace-me`
-   (Pushover's three are the same as in `authentik.yaml`). The other two encrypt
-   both files to the VM's key as well:
+   (Pushover's three are the same as in `authentik.yaml`). The second copies the
+   relay secret from NetBird's server, without showing it: the relay takes only
+   devices from a server that has the same one. The last two encrypt both files to
+   the VM's key as well:
 
    ```bash
    nix shell nixpkgs#sops -c sops secrets/netbird-relay.yaml
+   ```
+
+   ```bash
+   nix shell nixpkgs#sops -c sh -c 'sops decrypt --extract "[\"netbird-relay-secret\"]" secrets/headscale-netbird.yaml | sed "s/.*/\"&\"/" | sops set --value-stdin secrets/netbird-relay-auth.yaml "[\"netbird-relay-auth-secret\"]"'
    ```
 
    ```bash

@@ -1,7 +1,6 @@
 # Cloudflare records for each VM: A to its static IPv4 address, AAAA to its
 # IPv6 address (which changes when the VM is rebuilt). DNS only (grey cloud):
-# Traefik and CrowdSec must see clients' own addresses, and Tailscale clients
-# must reach Headscale itself.
+# Traefik and CrowdSec must see clients' own addresses.
 
 locals {
   dns_comment = "Managed by Terraform in ${local.repository}"

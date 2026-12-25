@@ -12,18 +12,18 @@ to it. CI builds it first, so merge only once it has passed.
 
 | Path | What it is |
 | --- | --- |
-| `hosts/<vm>/` | What one VM has of its own: its name, its stacks (or, on headscale, its one service), their secrets, its backup repository |
+| `hosts/<vm>/` | What one VM has of its own: its name, its stacks, their secrets, its backup repository |
 | `modules/` | What every VM has, one file for each subject. Each says why it is as it is |
-| `docs/` | The ingress: [what it does](docs/ingress.md), [putting a service behind it](docs/adding-a-service.md), [operating it](docs/operations.md). And [Headscale](docs/headscale.md) |
-| `stacks/` | The compose stacks: [`authentik`](stacks/authentik/README.md), [`ip-valet`](stacks/ip-valet/README.md), and the ingress (Traefik and CrowdSec) |
-| `secrets/<vm>.yaml` | The VM's secrets, encrypted |
+| `docs/` | The ingress: [what it does](docs/ingress.md), [putting a service behind it](docs/adding-a-service.md), [operating it](docs/operations.md) |
+| `stacks/` | The compose stacks: [`authentik`](stacks/authentik/README.md), [`ip-valet`](stacks/ip-valet/README.md), [`netbird`](stacks/netbird/README.md), and the ingress (Traefik and CrowdSec) |
+| `secrets/<vm>*.yaml` | The VM's secrets, encrypted |
 | `scripts/` | The nightly run, and the encrypted Pushover messages |
 | `tests/` | Each VM's configuration in a VM: the first boots, the secrets, the nightly run, the alerts. And the ingress with its real images |
 | `install.sh`, `start.sh` | What Terraform runs on a new VM |
 
-The VMs are ip-valet (it calls itself `bytebandit`), authentik and headscale. The
-first two ran Debian until December 2026, managed by Ansible. headscale has no
-containers, and no Docker: Headscale is a NixOS service.
+The VMs are ip-valet (it calls itself `bytebandit`), authentik and headscale (it
+calls itself `netbird`, which it runs since December 2026). The first two ran
+Debian until then, managed by Ansible.
 
 ## How a VM runs
 
@@ -34,7 +34,7 @@ containers, and no Docker: Headscale is a NixOS service.
   the stacks, backs up `/srv` with Borg, starts them again, and keeps the
   newest 30 archives. Then it reboots if a deployment brought a new kernel. If
   anything failed, it does not reboot, and sends a Pushover. authentik's is at
-  04:30, so it is back up when ip-valet starts, and headscale's at 05:30.
+  04:30, so it is back up when ip-valet starts, and NetBird's at 05:30.
 - **Updates** come from Renovate (`renovate.json`) as pull requests. Only the
   daily `flake.lock` update merges itself.
   - Once a day, if any flake input has moved, one pull request moves them all
@@ -54,7 +54,7 @@ containers, and no Docker: Headscale is a NixOS service.
     `flake.lock` to match, which CI refuses: run `nix flake update nixpkgs`
     here, on its branch, and push the new `flake.lock`.
 - **Alerts** (`modules/alerts.nix`): a Pushover, end-to-end encrypted, when a
-  stack, Headscale, the nightly run, Docker or comin fails. healthchecks.io notices a VM
+  stack, the nightly run, Docker or comin fails. healthchecks.io notices a VM
   that is down.
 - **State** is on the data disk, `/srv`, alone. The system disk can be thrown
   away.
@@ -102,6 +102,13 @@ To change one, `sops secrets/ip-valet.yaml` in this directory, then commit and
 merge: the VM restarts the stack that uses it. After a change to `.sops.yaml`,
 `sops updatekeys secrets/ip-valet.yaml`.
 
+GitHub cannot show what changed in a secret. Git on your workstation can, once told
+how:
+
+```bash
+git config diff.sops.textconv "nix shell nixpkgs#sops -c sops decrypt"
+```
+
 | Secret | What |
 | --- | --- |
 | `borg-passphrase`, `borg-ssh-key` | The Borg repository's passphrase, and the SSH key of its Storage Box sub-account |
@@ -109,9 +116,8 @@ merge: the VM restarts the stack that uses it. After a change to `.sops.yaml`,
 | `pushover-token`, `pushover-user`, `pushover-e2ee-key` | Pushover's application token, your user key, and the end-to-end key in your Pushover apps |
 | `cloudflare-dns-token` | Traefik's Cloudflare token, for the wildcard certificate |
 | `authentik-env` | authentik's, as the lines of one file ([its README](stacks/authentik/README.md#secrets)) |
-| `headscale-oidc-client-secret` | The secret of Headscale's provider in authentik ([its page](docs/headscale.md#authentik)) |
-| `headscale-policy` | Who reaches what in Headscale's network. A file of its own, `secrets/headscale-policy.hujson` ([its page](docs/headscale.md#who-reaches-what)) |
-| `headscale-services` | The services at home that Headscale's devices find by name. Another file, `secrets/headscale-services.json` ([its page](docs/headscale.md#the-services-names)) |
+| `netbird-*` | NetBird's, in a file of their own, `secrets/headscale-netbird.yaml` ([its README](stacks/netbird/README.md#secrets)) |
+| `headscale-oidc-client-secret` | Headscale's, which nothing uses any more |
 | `ipvalet-*` | ip-valet's ([its README](stacks/ip-valet/README.md#secrets)) |
 
 ## A new VM
@@ -160,21 +166,6 @@ encrypted to its key. On your workstation, in this directory, for a VM called
    nix shell nixpkgs#sops -c sops updatekeys secrets/headscale.yaml
    ```
 
-   Headscale's access rules are a second file. Put your authentik user name where it
-   says `replace-me`, or you are no admin and reach only what everyone does:
-
-   ```bash
-   nix shell nixpkgs#sops -c sops secrets/headscale-policy.hujson
-   ```
-
-   ```bash
-   nix shell nixpkgs#sops -c sops updatekeys secrets/headscale-policy.hujson
-   ```
-
-   ```bash
-   nix shell nixpkgs#sops -c sops updatekeys secrets/headscale-services.json
-   ```
-
 5. **Merge**, once every check has passed. The apply creates the VM, installs it,
    and then waits 20 minutes for it to answer, which it does only after step 6.
 6. **Its data disk**, once the apply's log says `waiting for headscale to
@@ -183,19 +174,19 @@ encrypted to its key. On your workstation, in this directory, for a VM called
    `nvme1n1`, change the second command.
 
    ```bash
-   ssh admin@headscale.holderhub.net lsblk
+   ssh admin@netbird.holderhub.net lsblk
    ```
 
    ```bash
-   ssh -t admin@headscale.holderhub.net sudo mkfs.ext4 -L srv-data /dev/nvme1n1
+   ssh -t admin@netbird.holderhub.net sudo mkfs.ext4 -L srv-data /dev/nvme1n1
    ```
 
    ```bash
-   ssh admin@headscale.holderhub.net 'sudo udevadm settle && { mountpoint -q /srv || sudo mount /srv; } && sudo install -d -m 0700 /srv/secrets && sudo install -m 0400 /dev/stdin /srv/secrets/age.key' < ~/headscale-age.key
+   ssh admin@netbird.holderhub.net 'sudo udevadm settle && { mountpoint -q /srv || sudo mount /srv; } && sudo install -d -m 0700 /srv/secrets && sudo install -m 0400 /dev/stdin /srv/secrets/age.key' < ~/headscale-age.key
    ```
 
    ```bash
-   ssh admin@headscale.holderhub.net sudo reboot
+   ssh admin@netbird.holderhub.net sudo reboot
    ```
 
    If the 20 minutes ran out first, re-run the apply job.
@@ -203,7 +194,7 @@ encrypted to its key. On your workstation, in this directory, for a VM called
    exports belongs in your password manager, with the passphrase:
 
    ```bash
-   ssh -t admin@headscale.holderhub.net 'sudo borg-run init --encryption repokey-blake2 && sudo borg-run key export && sudo systemctl start nightly && systemctl --failed'
+   ssh -t admin@netbird.holderhub.net 'sudo borg-run init --encryption repokey-blake2 && sudo borg-run key export && sudo systemctl start nightly && systemctl --failed'
    ```
 
 Then delete `~/headscale-age.key` and `~/headscale-borg`: the VM has both, and
@@ -271,7 +262,7 @@ nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet}
 ```
 
 ```bash
-nix build .#checks.x86_64-linux.{authentik,ip-valet}-stacks
+nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet}-stacks
 ```
 
 ```bash

@@ -1,7 +1,6 @@
 #!/bin/bash
 # Reboots a VM that was just installed, now that its data disk, its address
-# and its firewall are in place, and waits until port 80 answers: the ingress,
-# or Headscale.
+# and its firewall are in place, and waits until port 80 answers: the ingress.
 # terraform/nixos.tf runs it once per instance, in the apply job.
 #
 #   start.sh <VM> <its static IPv4 address>
@@ -13,12 +12,11 @@ set -euo pipefail
 vm=${1:?usage: start.sh <VM> <IPv4 address>}
 ip=${2:?usage: start.sh <VM> <IPv4 address>}
 
-# Port 80, where Traefik and Headscale answer any request with a redirect to
-# HTTPS. On 443 Traefik refuses a connection that does not name one of its
+# Port 80, where Traefik answers any request with a redirect to HTTPS. On 443 Traefik refuses a connection that does not name one of its
 # sites (sniStrict).
 answers() { curl -s -o /dev/null --max-time 10 "http://$ip/"; }
 
-# Both run only with the data disk mounted. If one answers, the VM came up with
+# It runs only with the data disk mounted. If it answers, the VM came up with
 # its disk, or this is an apply after one that failed: a reboot would only take
 # it down.
 if answers; then

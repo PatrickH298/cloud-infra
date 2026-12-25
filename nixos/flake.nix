@@ -64,8 +64,8 @@
             inherit (vm.config.system.build) toplevel diskoScript;
           }
         ) self.nixosConfigurations
-        # <vm>-stacks: its stacks' compose files, as the VM runs them, where it
-        # has stacks.
+        # <vm>-stacks: its stacks' compose files, as the VM runs them, and each
+        # stack's own checks.
         // lib.mapAttrs' (
           name: vm:
           lib.nameValuePair "${name}-stacks" (
@@ -80,11 +80,13 @@
               ''
                 export HOME=$TMPDIR
                 bash ${./ci/check-stacks.sh} "$stacks"
-                bash ${./stacks}/${name}/ci/check-compose.sh
+                ${lib.concatMapStrings (stack: ''
+                  bash ${./stacks}/${stack}/ci/check-compose.sh
+                '') (lib.remove "ingress" (lib.attrNames vm.config.cloud.stacks))}
                 touch $out
               ''
           )
-        ) (lib.filterAttrs (_: vm: vm.config.cloud.stacks != { }) self.nixosConfigurations)
+        ) self.nixosConfigurations
         # vm-<vm>: its configuration in a VM, with an empty data disk, and
         # small stand-ins for its stacks.
         // lib.mapAttrs' (

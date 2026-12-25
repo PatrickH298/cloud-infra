@@ -55,6 +55,23 @@ jobs:
       - name: Run ci/smoke-test.sh
         run: ci/smoke-test.sh
 
+  netbird:
+    name: netbird smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: nixos/stacks/netbird
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run ci/smoke-test.sh
+        run: ci/smoke-test.sh
+
   ip-valet:
     name: ip-valet smoke test
     runs-on: ubuntu-24.04

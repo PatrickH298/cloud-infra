@@ -111,6 +111,7 @@ merge: the VM restarts the stack that uses it. After a change to `.sops.yaml`,
 | `authentik-env` | authentik's, as the lines of one file ([its README](stacks/authentik/README.md#secrets)) |
 | `headscale-oidc-client-secret` | The secret of Headscale's provider in authentik ([its page](docs/headscale.md#authentik)) |
 | `headscale-policy` | Who reaches what in Headscale's network. A file of its own, `secrets/headscale-policy.hujson` ([its page](docs/headscale.md#who-reaches-what)) |
+| `headscale-services` | The services at home that Headscale's devices find by name. Another file, `secrets/headscale-services.json` ([its page](docs/headscale.md#the-services-names)) |
 | `ipvalet-*` | ip-valet's ([its README](stacks/ip-valet/README.md#secrets)) |
 
 ## A new VM
@@ -168,6 +169,10 @@ encrypted to its key. On your workstation, in this directory, for a VM called
 
    ```bash
    nix shell nixpkgs#sops -c sops updatekeys secrets/headscale-policy.hujson
+   ```
+
+   ```bash
+   nix shell nixpkgs#sops -c sops updatekeys secrets/headscale-services.json
    ```
 
 5. **Merge**, once every check has passed. The apply creates the VM, installs it,

@@ -8,6 +8,8 @@
 # - With authentik there, a new device's link leads to its sign-in page.
 # - The devices reach each other, as far as the policy lets them. A new policy
 #   applies at a reload, and a broken one sends an alert and changes nothing.
+# - The devices find the services' names. A new list applies at a reload, and a
+#   broken one sends an alert and changes nothing.
 # - The nightly run stops Headscale, backs up its state and starts it again,
 #   and the devices are still in the network.
 {
@@ -63,11 +65,20 @@
       ];
 
       # In the test's own secrets file, like the others.
-      sops.secrets.headscale-policy = {
+      sops.secrets = lib.genAttrs [ "headscale-policy" "headscale-services" ] (_: {
         sopsFile = lib.mkForce config.sops.defaultSopsFile;
         format = lib.mkForce "yaml";
+      });
+      test.secrets = {
+        headscale-policy = policy "";
+        headscale-services = builtins.toJSON {
+          addresses = [
+            "100.64.9.9"
+            "fd7a:115c:a1e0::99"
+          ];
+          names = [ "tv" ];
+        };
       };
-      test.secrets.headscale-policy = policy "";
 
       networking.hosts."127.0.0.1" = [ name ];
       security.pki.certificateFiles = [ "${cert}/cert.pem" ];
@@ -196,6 +207,26 @@
         assert machine.succeed("systemctl show -p MainPID --value headscale.service") == pid
         machine.succeed(f"cat /tmp/policy > {policy}", "systemctl reload headscale.service")
         retry(lambda _: not gets_through("phone", "laptop"), timeout_seconds=60)
+
+    with subtest("Devices find the services' names, and a broken list changes nothing"):
+        def finds(name, kind, address):
+            return machine.execute(tailscale("phone", f"dns query {name}.holderhub.net {kind}") + f" | grep -F ' {address}'")[0] == 0
+
+        services = "$(readlink -f /run/secrets/headscale-services)"
+        retry(lambda _: finds("tv", "A", "100.64.9.9") and finds("tv", "AAAA", "fd7a:115c:a1e0::99"), timeout_seconds=60)
+        assert not finds("read", "A", "100.64.9.9")
+        machine.succeed(f"cp {services} /tmp/services")
+        machine.succeed(f"""echo '{{"addresses": ["100.64.9.9"], "names": ["tv", "read"]}}' > {services}""", "systemctl reload headscale.service")
+        retry(lambda _: finds("read", "A", "100.64.9.9"), timeout_seconds=60)
+        alerts = pushes()
+        machine.succeed(f"echo '{{' > {services}", "systemctl reload headscale.service")
+        assert pushes() == alerts + 1, pushes()
+        assert finds("read", "A", "100.64.9.9")
+        # Nor does it keep Headscale from starting.
+        machine.succeed("systemctl restart headscale.service")
+        machine.wait_for_open_port(443)
+        machine.succeed(f"cat /tmp/services > {services}", "systemctl reload headscale.service")
+        retry(lambda _: finds("tv", "A", "100.64.9.9"), timeout_seconds=60)
 
     with subtest("With authentik there, a new device's link leads to its sign-in"):
         machine.succeed("systemctl start authentik.service")

@@ -13,6 +13,9 @@
 # - Who reaches what is secrets/headscale-policy.hujson: groups of people, and
 #   what each group may reach. It is encrypted, because this repository is
 #   public. A change is applied without disconnecting anyone.
+# - The services at home keep their names: secrets/headscale-services.json has
+#   Nexus's addresses in this network and the names to answer with them. It is
+#   encrypted for the same reason.
 # - Its state is /srv/headscale, on the data disk: the database, its keys and
 #   its certificate. Without the keys, every device would have to join again.
 {
@@ -41,6 +44,38 @@ let
           cloud-alert --priority 1 --title "headscale: the new policy is broken" -
         exit 1
       fi
+    '';
+  };
+
+  records = "/run/headscale/extra-records.json";
+
+  # Writes the services' names as Headscale takes them, which watches the file.
+  # With a mistake in the list, the last names stay, or at a start none:
+  # Headscale would not start with a broken file.
+  writeRecords = pkgs.writeShellApplication {
+    name = "headscale-write-records";
+    runtimeInputs = [
+      pkgs.jq
+      config.cloud.alerts.sender
+    ];
+    # The $names are jq's.
+    excludeShellChecks = [ "SC2016" ];
+    text = ''
+      if out=$(jq -e '
+        . as {$addresses, $names}
+        | if ($addresses | length) == 0 or ($names | length) == 0 then error("no addresses, or no names") else . end
+        | if all($names[]; test("^[a-z0-9-]+$")) then . else error("a name with more than a-z, 0-9 and -") end
+        | [$names[] as $name | $addresses[] as $address
+           | {name: ($name + ".holderhub.net"), type: (if $address | contains(":") then "AAAA" else "A" end), value: $address}]
+      ' ${config.sops.secrets.headscale-services.path} 2>&1); then
+        echo "$out" > ${records}
+      else
+        echo "$out" >&2
+        [ -s ${records} ] || echo '[]' > ${records}
+        printf 'The last names stay in force until Headscale restarts, at the latest in the nightly run. Then there are none.\n%s\n' "$out" |
+          cloud-alert --priority 1 --title "headscale: the list of services is broken" - || true
+      fi
+      chmod 0644 ${records}
     '';
   };
 in
@@ -79,6 +114,7 @@ in
         base_domain = "tailnet.holderhub.net";
         # Devices keep their own DNS servers for everything else.
         override_local_dns = false;
+        extra_records_path = records;
       };
 
       policy.path = config.sops.secrets.headscale-policy.path;
@@ -115,6 +151,12 @@ in
     reloadUnits = [ "headscale.service" ];
   };
 
+  sops.secrets.headscale-services = {
+    sopsFile = ../../secrets/headscale-services.json;
+    format = "binary";
+    reloadUnits = [ "headscale.service" ];
+  };
+
   # Fixed, because the files on the data disk outlive the system: a rebuilt VM
   # could give the user another uid.
   users.users.headscale.uid = 1501;
@@ -124,10 +166,14 @@ in
     unitConfig.RequiresMountsFor = [ "/srv" ];
     serviceConfig = {
       # "+": as root, which /srv belongs to.
-      ExecStartPre = "+${lib.getExe' pkgs.coreutils "install"} -d -m 0700 -o headscale -g headscale ${state}";
+      ExecStartPre = [
+        "+${lib.getExe' pkgs.coreutils "install"} -d -m 0700 -o headscale -g headscale ${state}"
+        "+${lib.getExe writeRecords}"
+      ];
       ReadWritePaths = [ "-${state}" ];
-      # Reads the policy again.
+      # Reads the services' names and the policy again.
       ExecReload = [
+        "+${lib.getExe writeRecords}"
         "+${lib.getExe checkPolicy}"
         "${lib.getExe' pkgs.coreutils "kill"} -HUP $MAINPID"
       ];

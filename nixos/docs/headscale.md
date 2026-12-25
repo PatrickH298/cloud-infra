@@ -20,15 +20,27 @@ service on its own VM (`hosts/headscale/`), at `https://headscale.holderhub.net`
 
 ## authentik
 
-People sign in through authentik, and only members of its group `headscale` may.
+People sign in through authentik, and only members of its group `Headscale` may,
+or of a group below it. Upper and lower case count.
 Set up once, in authentik's admin interface:
 
-1. **Directory → Groups:** a group `headscale`, with you in it.
-2. **Applications → Applications → New Application:** name `Headscale`, slug
+1. **Directory → Groups:** a group `Headscale`, with you in it or in a child group
+   of it.
+2. **Customization → Property Mappings → Create → Scope Mapping:** name
+   `Headscale groups`, scope name `groups`, and this expression. Without it,
+   authentik names only the groups a person is in directly, and Headscale refuses
+   members of the child groups:
+
+   ```python
+   return {"groups": [group.name for group in request.user.all_groups()]}
+   ```
+
+3. **Applications → Applications → New Application:** name `Headscale`, slug
    `headscale`; provider type OAuth2/OpenID; client type *Confidential*, client ID
    `headscale` in place of the generated one; redirect URI, *Strict*,
    `https://headscale.holderhub.net/oidc/callback`; any signing key; no encryption
-   key. Its client secret is `headscale-oidc-client-secret` in
+   key. Under *Advanced protocol settings*, add `Headscale groups` to the selected
+   scopes. Its client secret is `headscale-oidc-client-secret` in
    `secrets/headscale.yaml`.
 
 Headscale asks authentik for its settings only when it starts. If authentik does not
@@ -55,10 +67,10 @@ disconnected.
 - **People** are their authentik user names with an `@` at the end. A name nobody has
   signed in with yet does no harm: its rules start to count once that person joins.
 - **Everyone** is `autogroup:member`: the devices of all who signed in, for which
-  authentik's group `headscale` is enough. What they may reach needs no list of
+  authentik's group `Headscale` is enough. What they may reach needs no list of
   names, so a new person needs no change here. Only those who get more are in a
   group.
-- **Groups here are not authentik's.** authentik's group `headscale` decides who may
+- **Groups here are not authentik's.** authentik's group `Headscale` decides who may
   sign in, this file what they then reach. To take someone out, change both, and
   `sudo headscale nodes delete --identifier <id>` for each of their devices.
 - **Servers** get a tag, such as `tag:shared`, and with it belong to no person. A key

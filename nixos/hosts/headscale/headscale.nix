@@ -97,9 +97,18 @@ in
         client_secret_path = config.sops.secrets.headscale-oidc-client-secret.path;
         # An outage of authentik must not take the network down with it.
         only_start_if_oidc_is_available = false;
-        # Only members of this authentik group. Without it, everyone with an
-        # account there could join.
-        allowed_groups = [ "headscale" ];
+        # Only members of this authentik group, its child groups' included.
+        # Without it, everyone with an account there could join. authentik's
+        # "profile" names only the groups a person is in directly; "groups" is
+        # a mapping of our own there, which adds their parents
+        # (docs/headscale.md, "authentik").
+        allowed_groups = [ "Headscale" ];
+        scope = [
+          "openid"
+          "profile"
+          "email"
+          "groups"
+        ];
         # authentik calls no address verified by default. Nothing here goes
         # by the address: a person is their authentik id.
         email_verified_required = false;

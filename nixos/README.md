@@ -22,7 +22,8 @@ to it. CI builds it first, so merge only once it has passed.
 | `tests/` | Each VM's configuration in a VM: the first boots, the secrets, the nightly run, the alerts. And the ingress with its real images |
 | `install.sh`, `start.sh` | What Terraform runs on a new VM |
 
-The VMs are ip-valet (it calls itself `bytebandit`), authentik and netbird.
+The VMs are ip-valet (it calls itself `bytebandit`; ip-valet itself was shut down
+on January 2, 2027, so only the ingress runs there), authentik and netbird.
 The first two ran Debian until December 2026, managed by Ansible. The fourth,
 netbird-relay, is at OVH, and has no data disk, no stacks and no backup
 ([The VM at OVH](#the-vm-at-ovh)).

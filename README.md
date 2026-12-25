@@ -49,7 +49,7 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 | Host name | `authentik` | `bytebandit` | `netbird` |
 | Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month | `small_3_0`, $12/month |
 | Data disk at `/srv` | 16 GB | 16 GB | 8 GB |
-| Runs | ingress, [authentik](nixos/stacks/authentik/README.md) | ingress, [ip-valet](nixos/stacks/ip-valet/README.md) | ingress, [NetBird](nixos/stacks/netbird/README.md) |
+| Runs | ingress, [authentik](nixos/stacks/authentik/README.md) | ingress ([ip-valet](nixos/stacks/ip-valet/README.md) was shut down on January 2, 2027) | ingress, [NetBird](nixos/stacks/netbird/README.md) |
 | DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) | `netbird` (A, AAAA) |
 
 `auth` and `bytebandit` are [cut over](#cutover) from the old servers.

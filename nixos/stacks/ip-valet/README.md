@@ -1,5 +1,12 @@
 # ip-valet
 
+> **Shut down on January 2, 2027**, in favour of [NetBird](../netbird/README.md).
+> The VM no longer runs this stack. The VM, its data disk (`/srv/ip-valet`), its
+> secrets, its DNS names and its nightly backup are still there. To turn it back
+> on, add `./ip-valet.nix` to the imports in
+> [`hosts/ip-valet/default.nix`](../../hosts/ip-valet/default.nix). What follows
+> describes it as it ran.
+
 The [ip-valet](https://github.com/PatrickH298/ip-valet) stack for the ip-valet
 VM: the API server, the SSO web client (sso-web), PostgreSQL, and an
 [authentik](https://goauthentik.io/) proxy outpost, behind the
@@ -92,7 +99,7 @@ shared `edge` network.
 
 In [`secrets/ip-valet.yaml`](../../secrets/ip-valet.yaml), encrypted. Before
 every start the VM writes each one to its file under `/srv/secrets/ip-valet`
-([`hosts/ip-valet/stacks.nix`](../../hosts/ip-valet/stacks.nix)): one
+([`hosts/ip-valet/ip-valet.nix`](../../hosts/ip-valet/ip-valet.nix)): one
 directory per service, mounted read-only into that service alone, owned by the
 user it runs as. A changed secret restarts the stack.
 

@@ -1,6 +1,8 @@
 # ip-valet's own configuration (hosts/ip-valet) in a VM, as it goes through a
 # rebuild: a first boot without its data disk, then one with it. machine.nix
-# has what stands in for the outside.
+# has what stands in for the outside. The VM itself no longer runs the ip-valet
+# stack; this test does, because it tests what every VM has, on two stacks of
+# which one starts after the other.
 #
 # - Without the data disk, the VM boots, SSH answers, and nothing starts that
 #   would write state to the system disk.
@@ -21,6 +23,7 @@
     {
       imports = [
         ../hosts/ip-valet
+        ../hosts/ip-valet/ip-valet.nix
         ./machine.nix
         ./stacks.nix
       ];

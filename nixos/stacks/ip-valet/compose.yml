@@ -1,6 +1,6 @@
 # ip-valet on the ip-valet VM, behind the Traefik + CrowdSec ingress stack
-# (stacks/ingress). nixos/hosts/ip-valet/stacks.nix deploys it, and writes its
-# secrets.
+# (stacks/ingress). Shut down on January 2, 2027 (README.md):
+# nixos/hosts/ip-valet/ip-valet.nix deployed it, and wrote its secrets.
 #
 # Built from ip-valet's own example (deploy/compose.example.yaml in
 # PatrickH298/ip-valet), with these deliberate differences (README.md,

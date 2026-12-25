@@ -27,8 +27,8 @@ Set up once, in authentik's admin interface:
 1. **Directory → Groups:** a group `Headscale`, with you in it or in a child group
    of it.
 2. **Applications → Applications → New Application:** name `Headscale`, slug
-   `headscale`; provider type OAuth2/OpenID; client type *Confidential*, client ID
-   `headscale` in place of the generated one; redirect URI, *Strict*,
+   `headscale`; provider type OAuth2/OpenID; client type *Confidential*; the client ID
+   it generates goes into `hosts/headscale/headscale.nix`; redirect URI, *Strict*,
    `https://headscale.holderhub.net/oidc/callback`; any signing key; no encryption
    key. Under *Advanced protocol settings*, replace authentik's
    own `profile` mapping in the selected scopes with

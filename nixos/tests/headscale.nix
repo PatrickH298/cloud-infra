@@ -194,7 +194,7 @@
         machine.execute(join("visitor") + " --timeout=20s >/tmp/visitor 2>&1")
         link = machine.succeed("grep -o 'https://headscale.holderhub.net/[^ ]*' /tmp/visitor").strip()
         page = machine.succeed(f"curl -sS -i '{link}'")
-        for part in ["http://127.0.0.1:8081/authorize?", "client_id=headscale", "code_challenge_method=S256", "headscale.holderhub.net%2Foidc%2Fcallback"]:
+        for part in ["http://127.0.0.1:8081/authorize?", "client_id=VHgWm9TwNKIlB8pIq4OXLLZjwWm4dMbvXBhgygPo", "code_challenge_method=S256", "headscale.holderhub.net%2Foidc%2Fcallback"]:
             assert part in page, page
 
     with subtest("The nightly run backs Headscale up, and the devices stay"):

@@ -3,8 +3,7 @@
 [NetBird](https://netbird.io) runs a private network between devices, wherever they
 are: they sign in here, learn of each other here, and then talk to each other
 directly, encrypted between them. The dashboard is
-[netbird.holderhub.net](https://netbird.holderhub.net). It replaced Headscale in
-December 2026, on the same VM, which Terraform still calls `headscale`.
+[netbird.holderhub.net](https://netbird.holderhub.net).
 
 - **Access** is by group, and nothing reaches anything unless a rule in the dashboard
   allows it. The groups are authentik's. The rules are not in this repository, which
@@ -77,7 +76,7 @@ Then, in the dashboard:
 
 ## Secrets
 
-In `secrets/headscale-netbird.yaml`, encrypted to the same keys as `headscale.yaml`:
+In `secrets/netbird-server.yaml`, encrypted to the same keys as `netbird.yaml`:
 
 | Secret | What |
 | --- | --- |
@@ -90,12 +89,8 @@ authentik's client secret is not here: `netbird-setup` puts it in the database.
 ## Checking a change
 
 ```bash
-nix build .#checks.x86_64-linux.headscale-stacks
+nix build .#checks.x86_64-linux.netbird-stacks
 ```
 
 `ci/smoke-test.sh` starts the real images behind the real ingress and lets two devices
 join and talk. A pull request that changes a stack runs it.
-
-**Back to Headscale:** `/srv/headscale` is still on the data disk, so reverting the
-pull request that brought NetBird brings Headscale back with its devices. Once NetBird
-has run well for a while: `sudo rm -r /srv/headscale`.

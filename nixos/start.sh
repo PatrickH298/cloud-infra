@@ -3,7 +3,7 @@
 # and its firewall are in place, and waits until port 80 answers: the ingress.
 # terraform/nixos.tf runs it once per instance, in the apply job.
 #
-#   start.sh <VM> <its static IPv4 address>
+#   start.sh <the VM's name in Lightsail> <its static IPv4 address>
 #
 # The reboot is AWS's: the new system accepts no key but admin's. It needs
 # curl and AWS credentials that may call lightsail:RebootInstance.

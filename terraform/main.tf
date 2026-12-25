@@ -33,10 +33,12 @@ locals {
       ]
     }
 
-    headscale = {
-      # The VM's own name is "netbird", for what it runs. The key stays
-      # "headscale", what it ran before, for the reason below at ip-valet.
-      generation = 1
+    netbird = {
+      # What Lightsail calls the VM, and what its disk's and its address's
+      # names start with, where that is not the key here. Lightsail renames
+      # nothing: another name here replaces all three.
+      lightsail_name = "headscale"
+      generation     = 1
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month. The VM builds its own
       # system, and evaluating one takes about 1 GB (nixos/modules/deploy.nix).
       bundle_id = "small_3_0"
@@ -48,9 +50,8 @@ locals {
     }
 
     ip-valet = {
-      # The VM's own name is "bytebandit". The key stays "ip-valet":
-      # Lightsail names the VM, its disk and its address after it, so
-      # renaming it would replace all three.
+      # The VM's own name is "bytebandit". The key stays "ip-valet",
+      # which is Lightsail's name for it (see lightsail_name above).
       generation = 1
       # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month.
       bundle_id    = "small_3_0"
@@ -65,4 +66,6 @@ locals {
       ]
     }
   }
+
+  lightsail_names = { for name, vm in local.vms : name => try(vm.lightsail_name, name) }
 }

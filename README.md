@@ -24,8 +24,8 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 ```
  GitHub                                      AWS Lightsail, us-east-2
  ┌─────────────────────┐ plan (PR)           ┌──────────────────────────────────┐
- │ cloud-infra         │ apply (main)        │ VMs: authentik, headscale and    │
- │  terraform/         │ ──────────────────► │  ip-valet (bytebandit)           │
+ │ cloud-infra         │ apply (main)        │ VMs: authentik, ip-valet         │
+ │  terraform/         │ ──────────────────► │  (bytebandit) and netbird        │
  │                     │ + Cloudflare DNS    │ each: NixOS, /srv: data disk     │
  │  nixos/             │ ◄────────────────── │  ingress + its stack             │
  └─────────────────────┘ each VM polls main  └──────────────────────────────────┘
@@ -43,7 +43,7 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 
 ## The VMs
 
-| | authentik | ip-valet | headscale |
+| | authentik | ip-valet | netbird |
 | --- | --- | --- | --- |
 | Host name | `authentik` | `bytebandit` | `netbird` |
 | Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month | `small_3_0`, $12/month |
@@ -52,10 +52,9 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 | DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) | `netbird` (A, AAAA) |
 
 `auth` and `bytebandit` are [cut over](#cutover) from the old servers.
-Everything is in `terraform/main.tf`. The ip-valet and headscale VMs keep their
-names here: Lightsail names the VM, its disk and its address after it, so
-renaming one would replace all three. headscale ran Headscale until December
-2026.
+Everything is in `terraform/main.tf`. Lightsail cannot rename a VM, its disk or
+its address: a new name would replace all three. So ip-valet keeps its name here,
+and netbird has another one in Lightsail (`lightsail_name`).
 
 ip-valet's API accepts only clients with a certificate from ip-valet's CA.
 The CA's certificate, and the ingress setting that requires it, are in
@@ -130,7 +129,7 @@ are as described in the setup document (Personal Cloud Infrastructure). Then:
 
    and commit `terraform/.terraform.lock.hcl`. Renovate keeps it current.
 4. **Required status checks** on `main` once the workflows have run once:
-   `plan`, `Lint`, `Build authentik`, `Build headscale`, `Build ip-valet` and
+   `plan`, `Lint`, `Build authentik`, `Build ip-valet`, `Build netbird` and
    `VM test`.
 
 The first merge to `main` then creates the VMs, with empty data disks: set
@@ -215,7 +214,7 @@ everything on it will be deleted.
 | --- | --- |
 | Lightsail Medium, 4 GB (authentik) | 24.00 |
 | Lightsail Small, 2 GB (ip-valet) | 12.00 |
-| Lightsail Small, 2 GB (headscale) | 12.00 |
+| Lightsail Small, 2 GB (netbird) | 12.00 |
 | Data disks of 16, 16 and 8 GB at $0.10/GB | 4.00 |
 | S3 state bucket | < 0.10 |
 | **Total** | **about 52.10** |

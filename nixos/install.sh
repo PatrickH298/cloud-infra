@@ -4,7 +4,7 @@
 # in the apply job, before the data disk is attached. Everything on the system
 # disk is replaced.
 #
-#   install.sh <VM>
+#   install.sh <VM> <its name in Lightsail>
 #
 # It needs Nix, jq, ssh, and AWS credentials that may call
 # lightsail:GetInstanceAccessDetails (the apply role). The apply job has built
@@ -19,7 +19,8 @@
 set -Eeuo pipefail
 umask 077
 
-vm=${1:?usage: install.sh <VM>}
+vm=${1:?usage: install.sh <VM> <its name in Lightsail>}
+instance=${2:?usage: install.sh <VM> <its name in Lightsail>}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -37,7 +38,7 @@ nix "${nix_flags[@]}" build --no-write-lock-file --out-link "$work/nixos-anywher
 
 # Sets ip and user, and leaves AWS's key and its certificate in $work.
 aws_login() {
-  aws lightsail get-instance-access-details --instance-name "$vm" --protocol ssh \
+  aws lightsail get-instance-access-details --instance-name "$instance" --protocol ssh \
     --output json >"$work/access.json" 2>"$work/access.err" || return 1
   ip=$(jq -r .accessDetails.ipAddress "$work/access.json")
   user=$(jq -r .accessDetails.username "$work/access.json")

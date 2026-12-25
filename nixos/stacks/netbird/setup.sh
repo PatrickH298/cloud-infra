@@ -12,14 +12,13 @@
 # It talks to the server's container itself: the ingress does not pass the setup
 # on, or whoever came first could own the network.
 #
-# hosts/headscale/stacks.nix makes the command of it, and ci/smoke-test.sh runs
+# hosts/netbird/stacks.nix makes the command of it, and ci/smoke-test.sh runs
 # it as it is. Both can answer the questions with the variables below.
 set -euo pipefail
 
 container=${NETBIRD_CONTAINER:-netbird-server-1}
 issuer=${NETBIRD_OIDC_ISSUER:-https://auth.holderhub.net/application/o/netbird/}
-# Fixed, because Nexus knows a NetBird device by them. Not where Headscale,
-# which this replaced, began (100.64.0.0).
+# Fixed, because Nexus knows a NetBird device by them.
 range4=100.90.0.0/16
 range6=fdd8:5b40:51be::/64
 # 180 days: the most NetBird takes. After that a device signs in again.

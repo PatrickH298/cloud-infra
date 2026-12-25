@@ -19,7 +19,7 @@ resource "terraform_data" "nixos_install" {
   triggers_replace = [aws_lightsail_instance.vm[each.key].arn]
 
   provisioner "local-exec" {
-    command = "${path.module}/../nixos/install.sh ${each.key}"
+    command = "${path.module}/../nixos/install.sh ${each.key} ${local.lightsail_names[each.key]}"
   }
 
   lifecycle {
@@ -28,7 +28,7 @@ resource "terraform_data" "nixos_install" {
       # VM has its key, .sops.yaml names a placeholder, which no secrets file
       # is encrypted to.
       condition = alltrue([
-        for name in fileset("${path.module}/../nixos/secrets", "${each.key}*") : strcontains(
+        for name in fileset("${path.module}/../nixos/secrets", "{${each.key},${each.key}-server}.yaml") : strcontains(
           file("${path.module}/../nixos/secrets/${name}"),
           regex("&${each.key} (\\S+)", file("${path.module}/../nixos/.sops.yaml"))[0],
         )
@@ -44,7 +44,7 @@ resource "terraform_data" "nixos_start" {
   triggers_replace = [aws_lightsail_instance.vm[each.key].arn]
 
   provisioner "local-exec" {
-    command = "${path.module}/../nixos/start.sh ${each.key} ${aws_lightsail_static_ip.vm[each.key].ip_address}"
+    command = "${path.module}/../nixos/start.sh ${local.lightsail_names[each.key]} ${aws_lightsail_static_ip.vm[each.key].ip_address}"
   }
 
   depends_on = [

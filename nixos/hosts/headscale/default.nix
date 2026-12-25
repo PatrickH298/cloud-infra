@@ -15,8 +15,8 @@
     startAt = "05:30 America/New_York";
     # subN: the Storage Box sub-account made for this VM (README.md, "A new
     # VM").
-    repo = "ssh://u651803-subN@u651803-subN.your-storagebox.de:23/./borg";
-    knownHost = "[u651803-subN.your-storagebox.de]:23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIICf9svRenC/PLKIL9nk6K/pxQgoiFC41wTNvoIncOxs";
+    repo = "ssh://u651803-sub3@u651803-sub3.your-storagebox.de:23/./borg";
+    knownHost = "[u651803-sub3.your-storagebox.de]:23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIICf9svRenC/PLKIL9nk6K/pxQgoiFC41wTNvoIncOxs";
   };
 
   # The release it was first installed with. Never changes.

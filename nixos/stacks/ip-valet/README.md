@@ -160,6 +160,13 @@ docker restart ip-valet-sso-web-1 && docker exec ip-valet-sso-web-1 ipvalet-sso-
 A mistake in the file stops sso-web, and its log names the line and the
 rule.
 
+## Message
+
+The site shows `IPVALET_SSO_MESSAGE`, in `compose.yml`, at the top of its page:
+that ip-valet is deprecated, will be shut down on January 2, 2027, and how to
+move to NetBird. It is public, like the rest of this repository. Merging a
+change to it restarts sso-web.
+
 ## First deploy
 
 Only on an empty data disk. A rebuilt VM finds everything on its disk.

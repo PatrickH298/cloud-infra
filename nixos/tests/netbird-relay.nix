@@ -76,8 +76,7 @@
         alerts = pushes()
         machine.succeed("systemctl stop netbird-relay.service")
         machine.fail("systemctl start netbird-relay-health.service")
-        machine.wait_until_fails("systemctl is-active 'notify-failure@*'")
-        assert pushes() == alerts + 1, pushes()
+        machine.wait_until_succeeds(f"test $(grep -c 'POST /pushover .*encrypted=1' /var/log/stand-in.log) -eq {alerts + 1}", timeout=120)
         machine.succeed("systemctl start netbird-relay.service")
 
     with subtest("The nightly run: nothing without a new kernel, a reboot with one"):

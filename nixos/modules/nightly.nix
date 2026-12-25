@@ -1,6 +1,8 @@
 # The nightly run: Borg takes /srv with the stacks (and what else writes there)
 # stopped, then the VM reboots if a deployment left it a new kernel.
-# scripts/nightly.sh says how.
+# scripts/nightly.sh says how, but for its last step, the reboot, which is
+# scripts/reboot-for-kernel.sh: a VM with nothing worth keeping (repo = null)
+# has no Borg, and its nightly run is that step alone.
 {
   config,
   lib,
@@ -10,6 +12,7 @@
 let
   inherit (lib) mkOption types;
   cfg = config.cloud.nightly;
+  backup = cfg.repo != null;
 
   borgRun = pkgs.writeShellApplication {
     name = "borg-run";
@@ -42,21 +45,24 @@ let
 
   nightly = pkgs.writeShellApplication {
     name = "nightly";
-    runtimeInputs = [
-      borgRun
-      pkgs.coreutils
-      config.services.comin.package
-      config.systemd.package
-    ]
-    ++ lib.optional config.virtualisation.docker.enable config.virtualisation.docker.package;
-    text = ''
-      ${lib.toShellVars {
-        units = map (s: "stack-${s}.service") (lib.attrNames config.cloud.stacks) ++ cfg.units;
-        prefix = config.networking.hostName;
-        keep_last = cfg.keepLast;
-      }}
-    ''
-    + builtins.readFile ../scripts/nightly.sh;
+    runtimeInputs =
+      lib.optional backup borgRun
+      ++ [ pkgs.coreutils ]
+      ++ lib.optional backup config.services.comin.package
+      ++ [ config.systemd.package ]
+      ++ lib.optional config.virtualisation.docker.enable config.virtualisation.docker.package;
+    text =
+      lib.optionalString backup (
+        ''
+          ${lib.toShellVars {
+            units = map (s: "stack-${s}.service") (lib.attrNames config.cloud.stacks) ++ cfg.units;
+            prefix = config.networking.hostName;
+            keep_last = cfg.keepLast;
+          }}
+        ''
+        + builtins.readFile ../scripts/nightly.sh
+      )
+      + builtins.readFile ../scripts/reboot-for-kernel.sh;
   };
 in
 {
@@ -72,8 +78,11 @@ in
       description = "Units beside the stacks that keep state on /srv: stopped during the backup.";
     };
     repo = mkOption {
-      type = types.str;
-      description = "The VM's Borg repository. It must exist: nothing here creates one.";
+      type = types.nullOr types.str;
+      description = ''
+        The VM's Borg repository. It must exist: nothing here creates one.
+        null for no backup.
+      '';
     };
     knownHost = mkOption {
       type = types.str;
@@ -87,22 +96,28 @@ in
   };
 
   config = {
-    sops.secrets.borg-passphrase = { };
-    sops.secrets.borg-ssh-key = { };
-    # ssh refuses a key without its final line break, which the secret may
-    # have lost.
-    sops.templates.borg-ssh-key.content = ''
-      ${config.sops.placeholder.borg-ssh-key}
-    '';
+    sops = lib.mkIf backup {
+      secrets.borg-passphrase = { };
+      secrets.borg-ssh-key = { };
+      # ssh refuses a key without its final line break, which the secret may
+      # have lost.
+      templates.borg-ssh-key.content = ''
+        ${config.sops.placeholder.borg-ssh-key}
+      '';
+    };
 
-    environment.systemPackages = [ borgRun ];
+    environment.systemPackages = lib.optional backup borgRun;
 
     systemd.services.nightly = {
-      description = "Nightly backup, and a reboot for a new kernel";
+      description =
+        if backup then
+          "Nightly backup, and a reboot for a new kernel"
+        else
+          "Nightly reboot, if there is a new kernel";
       inherit (cfg) startAt;
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
-      unitConfig.RequiresMountsFor = [ "/srv" ];
+      unitConfig.RequiresMountsFor = lib.optional backup "/srv";
       # A deployment must not stop it half-way.
       restartIfChanged = false;
       serviceConfig = {

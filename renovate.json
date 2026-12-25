@@ -116,7 +116,7 @@
       "separateMinorPatch": true
     },
     {
-      "description": "NetBird's server, and the client its smoke test runs, which are released together. The relay and the client on Nexus follow by themselves: devices and servers of nearby versions work together",
+      "description": "NetBird's server, and the client its smoke test runs, which are released together. The relay (nixpkgs' version, in nixos/flake.lock) and the client on Nexus follow by themselves: devices and servers of nearby versions work together",
       "matchPackageNames": ["netbirdio/netbird-server", "netbirdio/netbird"],
       "groupName": "NetBird"
     },

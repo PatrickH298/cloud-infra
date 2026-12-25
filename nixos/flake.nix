@@ -1,9 +1,9 @@
 {
-  description = "The cloud VMs' systems: NixOS on Lightsail, with their compose stacks";
+  description = "The cloud VMs' systems: NixOS on Lightsail and at OVH, with their compose stacks";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    # Partitions the system disk at the install (modules/lightsail.nix).
+    # Partitions the system disk at the install (modules/system-disk.nix).
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -45,14 +45,17 @@
         };
     in
     {
-      # Named as Terraform names the VMs (terraform/main.tf).
+      # Named as Terraform names the VMs (terraform/main.tf). netbird-relay is
+      # the one it does not install.
       nixosConfigurations = {
         authentik = host ./hosts/authentik;
         ip-valet = host ./hosts/ip-valet;
         netbird = host ./hosts/netbird;
+        netbird-relay = host ./hosts/netbird-relay;
       };
 
-      # The version flake.lock's nixpkgs has, for install.sh.
+      # The version flake.lock's nixpkgs has, for install.sh, and for the install
+      # by hand at OVH.
       packages.${system}.nixos-anywhere = pkgs.nixos-anywhere;
 
       # What CI runs (.github/workflows/nixos.yml).
@@ -65,7 +68,7 @@
           }
         ) self.nixosConfigurations
         # <vm>-stacks: its stacks' compose files, as the VM runs them, and each
-        # stack's own checks.
+        # stack's own checks, where it has stacks.
         // lib.mapAttrs' (
           name: vm:
           lib.nameValuePair "${name}-stacks" (
@@ -86,7 +89,7 @@
                 touch $out
               ''
           )
-        ) self.nixosConfigurations
+        ) (lib.filterAttrs (_: vm: vm.config.cloud.stacks != { }) self.nixosConfigurations)
         # vm-<vm>: its configuration in a VM, with an empty data disk, and
         # small stand-ins for its stacks.
         // lib.mapAttrs' (

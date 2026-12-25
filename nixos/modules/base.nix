@@ -21,8 +21,8 @@ in
   users.mutableUsers = false;
 
   # The one login. uid 1500, so no container's uid maps to an account with
-  # sudo (authentik's containers run as 1000). No password: SSH keys only,
-  # and Lightsail has no console to type one into.
+  # sudo (authentik's containers run as 1000). No password: SSH keys only.
+  # Lightsail has no console to type one into, and OVH's is for its boot menu.
   users.groups.admin.gid = 1500;
   users.users.admin = {
     isNormalUser = true;

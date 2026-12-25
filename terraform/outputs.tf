@@ -11,5 +11,5 @@ output "vms" {
 
 output "dns_records" {
   description = "The records Terraform manages, and where they point."
-  value       = { for key, r in cloudflare_dns_record.vm : key => r.content }
+  value       = { for key, r in merge(cloudflare_dns_record.vm, cloudflare_dns_record.other) : key => r.content }
 }

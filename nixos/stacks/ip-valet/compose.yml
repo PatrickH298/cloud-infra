@@ -183,6 +183,14 @@ services:
       # of this public repository and survive a rebuild of the VM (README.md,
       # "Rules"). Read at start: restart sso-web after changing them.
       IPVALET_SSO_RULES_FILE: /config/rules.conf
+      # Shown at the top of the site's page. Plain text: line breaks are kept,
+      # and links become clickable.
+      IPVALET_SSO_MESSAGE: |
+        This service is deprecated and will be shut down on January 2, 2027. Please move to NetBird before then.
+
+        1. Install the NetBird app: https://docs.netbird.io/get-started/install
+        2. Before signing in, choose Change Server in the app (Management URL on a computer) and enter https://netbird.holderhub.net
+        3. Sign in with the account you use here.
     stop_grace_period: 20s
     mem_limit: 128m
     pids_limit: 128

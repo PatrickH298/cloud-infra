@@ -1,7 +1,8 @@
 # NixOS on the cloud VMs
 
 The whole system of each VM, as a flake. Terraform installs it once, when it creates the VM
-([`terraform/nixos.tf`](../terraform/nixos.tf)); after that the VM keeps itself
+([`terraform/nixos.tf`](../terraform/nixos.tf); the one at OVH is
+[installed by hand](#the-vm-at-ovh)); after that the VM keeps itself
 at `main` of this repository. Nothing else changes a VM: no Ansible, no Pi.
 
 **Merging deploys.** A minute after a merge, the VM builds `main` and switches
@@ -23,7 +24,8 @@ to it. CI builds it first, so merge only once it has passed.
 
 The VMs are ip-valet (it calls itself `bytebandit`), authentik and headscale (it
 calls itself `netbird`, which it runs since December 2026). The first two ran
-Debian until then, managed by Ansible.
+Debian until then, managed by Ansible. The fourth, netbird-relay, is at OVH, and
+has no data disk, no stacks and no backup ([The VM at OVH](#the-vm-at-ovh)).
 
 ## How a VM runs
 
@@ -117,6 +119,7 @@ git config diff.sops.textconv "nix shell nixpkgs#sops -c sops decrypt"
 | `cloudflare-dns-token` | Traefik's Cloudflare token, for the wildcard certificate |
 | `authentik-env` | authentik's, as the lines of one file ([its README](stacks/authentik/README.md#secrets)) |
 | `netbird-*` | NetBird's, in a file of their own, `secrets/headscale-netbird.yaml` ([its README](stacks/netbird/README.md#secrets)) |
+| `netbird-relay-auth-secret` | What the relay knows NetBird's devices by, shared with NetBird's server: `secrets/netbird-relay-auth.yaml`, which both VMs can read |
 | `headscale-oidc-client-secret` | Headscale's, which nothing uses any more |
 | `ipvalet-*` | ip-valet's ([its README](stacks/ip-valet/README.md#secrets)) |
 
@@ -200,6 +203,125 @@ encrypted to its key. On your workstation, in this directory, for a VM called
 Then delete `~/headscale-age.key` and `~/headscale-borg`: the VM has both, and
 the first is in its backups. `Build <vm>` joins the checks that `main` requires.
 
+## The VM at OVH
+
+netbird-relay is a VPS at OVH that runs NetBird's relay, and nothing else
+([`hosts/netbird-relay/relay.nix`](hosts/netbird-relay/relay.nix)). Where two
+devices find no direct way to each other, their traffic goes through it, on
+port 443 (TCP and UDP). It cannot read it: the devices encrypt it for each
+other.
+
+It deploys `main`, updates and sends alerts like the others. What differs:
+
+- **Terraform has only its DNS records.** It is installed by hand, below.
+- **It has one disk**, so `/srv` is a directory on it, and an install erases
+  everything.
+- **It has no backup.** Its key and its certificate are all it keeps. The key is
+  replaced by an install, and the certificate comes back by itself.
+  `cloud.nightly.repo = null` leaves the nightly run only the reboot for a new
+  kernel, at 06:00.
+- **A health check** every 15 minutes calls the relay at its public name, and
+  sends an alert if it does not answer or its certificate has run out.
+
+If it does not come up, OVH's control panel has a KVM console, where the boot
+menu offers the earlier systems, and a rescue mode.
+
+### Installing it
+
+On your workstation, in this directory. The first three steps go into `main`
+before the install, because the VM deploys `main` within a minute of its first
+start.
+
+1. **Its key.** The second command prints the public half, which replaces
+   `age1replace-me` (or, at a later install, the old key) in `.sops.yaml`:
+
+   ```bash
+   nix shell nixpkgs#age -c age-keygen -pq -o ~/netbird-relay-age.key
+   ```
+
+   ```bash
+   nix shell nixpkgs#age -c age-keygen -y ~/netbird-relay-age.key
+   ```
+
+2. **Its secrets.** Make a check in healthchecks.io, with a period of 5 minutes.
+   The first command opens the secrets, to replace every `replace-me`
+   (Pushover's three are the same as in `authentik.yaml`). The other two encrypt
+   both files to the VM's key as well:
+
+   ```bash
+   nix shell nixpkgs#sops -c sops secrets/netbird-relay.yaml
+   ```
+
+   ```bash
+   nix shell nixpkgs#sops -c sops updatekeys secrets/netbird-relay.yaml
+   ```
+
+   ```bash
+   nix shell nixpkgs#sops -c sops updatekeys secrets/netbird-relay-auth.yaml
+   ```
+
+3. **Merge** that, once every check has passed, and bring your checkout to
+   `main`: the install takes the system from it.
+
+4. **Prepare Debian.** The installer logs in with a key of its own, and takes
+   over the keys in `admin`'s home. The Debian that Ansible set up reads keys
+   from `/etc/ssh` alone and has none there. This changes both, and installs
+   `cpio`, which the installer needs. Its last line must name both places:
+
+   ```bash
+   ssh admin@135.148.138.62 'set -e
+   install -d -m 700 ~/.ssh
+   install -m 600 /etc/ssh/authorized_keys/admin ~/.ssh/authorized_keys
+   echo "AuthorizedKeysFile /etc/ssh/authorized_keys/%u .ssh/authorized_keys" | sudo tee /etc/ssh/sshd_config.d/00-a.conf >/dev/null
+   sudo sshd -t
+   sudo systemctl reload ssh
+   sudo apt-get -q update
+   sudo apt-get -qy install cpio
+   sudo sshd -T -C user=admin,host=x,addr=192.0.2.1 | grep -i authorizedkeysfile'
+   ```
+
+   On a Debian fresh from OVH's control panel, only `cpio` may be missing, and
+   the login is `debian`.
+
+5. **Start the installer**, in the VM's memory. The disk stays as it is, and a
+   reboot from OVH's control panel brings Debian back:
+
+   ```bash
+   nix run .#nixos-anywhere -- --flake .#netbird-relay --phases kexec --target-host admin@135.148.138.62
+   ```
+
+   Then check that the installer has the disk that
+   [`modules/ovh.nix`](modules/ovh.nix) names, 40 GB, and an IPv4 default route:
+
+   ```bash
+   ssh root@135.148.138.62 'lsblk -d; ls -l /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0-0-0-0; ip route show default'
+   ```
+
+6. **Install. This erases the disk.** The first command lays out the key's place
+   on it:
+
+   ```bash
+   keys=$(mktemp -d) && install -d -m 755 "$keys/srv" && install -d -m 700 "$keys/srv/secrets" && install -m 400 ~/netbird-relay-age.key "$keys/srv/secrets/age.key"
+   ```
+
+   ```bash
+   nix run .#nixos-anywhere -- --flake .#netbird-relay --phases disko,install,reboot --extra-files "$keys" --target-host root@135.148.138.62
+   ```
+
+7. **Check it**, a few minutes later. The first command forgets Debian's host
+   key. The health check answers `"status":"healthy"`, the test alert arrives,
+   the ping over IPv6 is answered, and nothing has failed:
+
+   ```bash
+   ssh-keygen -R 135.148.138.62
+   ```
+
+   ```bash
+   ssh admin@netbird-relay.holderhub.net 'curl -sS http://127.0.0.1:9000/health; sudo cloud-alert --title Test "Hello from netbird-relay"; sudo comin status; ping -6 -c 1 one.one.one.one; systemctl --failed'
+   ```
+
+Then delete `~/netbird-relay-age.key` and `$keys`: a new install makes a new key.
+
 ## Rebuilding a VM
 
 Bump its `generation` in `terraform/main.tf` and merge. The apply builds the
@@ -258,7 +380,7 @@ a disk. This has not been rehearsed:
 In this directory:
 
 ```bash
-nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet}
+nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet,netbird-relay}
 ```
 
 ```bash
@@ -266,7 +388,7 @@ nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet}-stacks
 ```
 
 ```bash
-nix build .#checks.x86_64-linux.vm-{authentik,headscale,ip-valet}
+nix build .#checks.x86_64-linux.vm-{authentik,headscale,ip-valet,netbird-relay}
 ```
 
 ```bash

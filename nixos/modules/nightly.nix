@@ -50,7 +50,7 @@ let
       ++ [ pkgs.coreutils ]
       ++ lib.optional backup config.services.comin.package
       ++ [ config.systemd.package ]
-    ++ lib.optional config.virtualisation.docker.enable config.virtualisation.docker.package;
+      ++ lib.optional config.virtualisation.docker.enable config.virtualisation.docker.package;
     text =
       lib.optionalString backup (
         ''
@@ -109,7 +109,11 @@ in
     environment.systemPackages = lib.optional backup borgRun;
 
     systemd.services.nightly = {
-      description = if backup then "Nightly backup, and a reboot for a new kernel" else "Nightly reboot, if there is a new kernel";
+      description =
+        if backup then
+          "Nightly backup, and a reboot for a new kernel"
+        else
+          "Nightly reboot, if there is a new kernel";
       inherit (cfg) startAt;
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];

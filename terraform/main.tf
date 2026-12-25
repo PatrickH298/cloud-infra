@@ -65,4 +65,12 @@ locals {
       ]
     }
   }
+
+  # VMs elsewhere, which Terraform neither creates nor installs: only their
+  # records are here.
+  other_vms = {
+    # NetBird's relay, a VPS at OVH (nixos/README.md, "The VM at OVH"). Its
+    # IPv6 address is in nixos/hosts/netbird-relay/default.nix too.
+    netbird-relay = { A = "135.148.138.62", AAAA = "2604:2dc0:101:200::1ade" }
+  }
 }

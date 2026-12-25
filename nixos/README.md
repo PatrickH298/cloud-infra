@@ -186,7 +186,7 @@ encrypted to its key. On your workstation, in this directory, for a VM called
    ```
 
    ```bash
-   ssh admin@headscale.holderhub.net 'sudo udevadm settle && sudo mount /srv && sudo install -d -m 0700 /srv/secrets && sudo install -m 0400 /dev/stdin /srv/secrets/age.key' < ~/headscale-age.key
+   ssh admin@headscale.holderhub.net 'sudo udevadm settle && { mountpoint -q /srv || sudo mount /srv; } && sudo install -d -m 0700 /srv/secrets && sudo install -m 0400 /dev/stdin /srv/secrets/age.key' < ~/headscale-age.key
    ```
 
    ```bash

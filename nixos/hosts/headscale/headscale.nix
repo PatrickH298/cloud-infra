@@ -93,7 +93,8 @@ in
 
       oidc = {
         issuer = "https://auth.holderhub.net/application/o/headscale/";
-        client_id = "headscale";
+        # The one authentik generated. Not a secret: every sign-in link holds it.
+        client_id = "VHgWm9TwNKIlB8pIq4OXLLZjwWm4dMbvXBhgygPo";
         client_secret_path = config.sops.secrets.headscale-oidc-client-secret.path;
         # An outage of authentik must not take the network down with it.
         only_start_if_oidc_is_available = false;

@@ -54,9 +54,12 @@ disconnected.
 
 - **People** are their authentik user names with an `@` at the end. A name nobody has
   signed in with yet does no harm: its rules start to count once that person joins.
-  Whoever is in no group reaches nothing.
+- **Everyone** is `autogroup:member`: the devices of all who signed in, for which
+  authentik's group `headscale` is enough. What they may reach needs no list of
+  names, so a new person needs no change here. Only those who get more are in a
+  group.
 - **Groups here are not authentik's.** authentik's group `headscale` decides who may
-  sign in, this file what they then reach. To take someone out, do both, and
+  sign in, this file what they then reach. To take someone out, change both, and
   `sudo headscale nodes delete --identifier <id>` for each of their devices.
 - **Servers** get a tag, such as `tag:shared`, and with it belong to no person. A key
   made with `sudo headscale preauthkeys create --tags tag:shared` gives a new device
@@ -70,7 +73,7 @@ disconnected.
 The syntax is Tailscale's: [grants](https://tailscale.com/docs/reference/syntax/grants),
 [examples](https://tailscale.com/docs/reference/examples/grants). A `tests` section
 in the file can say who must and must not reach what: a change that breaks one
-is refused like a mistake.
+is refused like a mistake. So is one that names a person who has no device yet.
 
 GitHub cannot show what changed. Git on your workstation can, once told how:
 

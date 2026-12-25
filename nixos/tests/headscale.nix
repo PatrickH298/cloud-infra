@@ -22,12 +22,18 @@
       ...
     }:
     let
-      # Admins reach everything; users nothing.
+      # Like the real one: everyone who signed in reaches the shared server,
+      # and admins every device.
       policy = admins: ''
         {
           // A comment, which plain JSON does not allow.
-          "groups": { "group:admins": ["patrick@"${admins}], "group:users": ["alice@", "not-here-yet@"] },
-          "grants": [{ "src": ["group:admins"], "dst": ["*"], "ip": ["*"] }],
+          "groups": { "group:admins": ["patrick@", "not-here-yet@"${admins}] },
+          "tagOwners": { "tag:shared": ["group:admins"] },
+          "grants": [
+            { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
+            { "src": ["autogroup:member"], "dst": ["tag:shared"], "ip": ["tcp:8080"] },
+            { "src": ["group:admins"], "dst": ["*"], "ip": ["*"] },
+          ],
         }
       '';
       name = "headscale.holderhub.net";
@@ -79,7 +85,7 @@
       systemd.services = {
         authentik.serviceConfig.ExecStart = "${lib.getExe pkgs.python3} -m http.server 8081 --bind 127.0.0.1 --directory ${authentik}";
       }
-      // lib.genAttrs [ "laptop" "phone" "visitor" ] (
+      // lib.genAttrs [ "laptop" "phone" "server" "visitor" ] (
         device:
         client
         // {
@@ -148,12 +154,17 @@
             user = next(u["id"] for u in users if u["name"] == name)
             key = machine.succeed(f"headscale preauthkeys create --user {user}").split()[-1]
             machine.succeed(join(device) + f" --auth-key={key} --timeout=60s")
+        key = machine.succeed("headscale preauthkeys create --tags tag:shared").split()[-1]
+        machine.succeed(join("server") + f" --auth-key={key} --timeout=60s")
         reach()
         status = json.loads(machine.succeed(tailscale("laptop", "status --json")))
         assert status["Self"]["DNSName"] == "laptop.tailnet.holderhub.net.", status["Self"]
         assert status["Self"]["Relay"] == "holderhub", status["Self"]
 
-    with subtest("The policy: an admin's device reaches a user's, and not the other way round"):
+    with subtest("The policy: in no group, alice reaches the shared server, and not an admin's device"):
+        assert gets_through("phone", "server")
+        assert gets_through("laptop", "server")
+        assert not gets_through("server", "phone")
         assert gets_through("laptop", "phone")
         assert not gets_through("phone", "laptop")
 

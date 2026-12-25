@@ -160,7 +160,7 @@ encrypted to its key. On your workstation, in this directory, for a VM called
    ```
 
    Headscale's access rules are a second file. Put your authentik user name where it
-   says `replace-me`, or your own devices will not reach each other:
+   says `replace-me`, or you are no admin and reach only what everyone does:
 
    ```bash
    nix shell nixpkgs#sops -c sops secrets/headscale-policy.hujson

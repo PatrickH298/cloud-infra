@@ -4,7 +4,8 @@ Terraform for three VMs on Amazon Lightsail (us-east-2):
 [authentik](nixos/stacks/authentik/README.md),
 [ip-valet](nixos/stacks/ip-valet/README.md) and
 [NetBird](nixos/stacks/netbird/README.md), a private network between devices, each
-behind the [Traefik + CrowdSec ingress](nixos/docs/ingress.md).
+behind the [Traefik + CrowdSec ingress](nixos/docs/ingress.md). And the system
+of a fourth VM, at OVH: [NetBird's relay](nixos/README.md#the-vm-at-ovh).
 
 Terraform builds the VMs, their data disks, static IPv4 addresses, firewalls
 and Cloudflare records from this repository. Nothing on a VM needs to survive
@@ -55,6 +56,10 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 Everything is in `terraform/main.tf`. Lightsail cannot rename a VM, its disk or
 its address: a new name would replace all three. So ip-valet keeps its name here,
 and netbird has another one in Lightsail (`lightsail_name`).
+
+The fourth, netbird-relay, is a VPS at OVH (2 vCPU, 4 GB, 40 GB). Terraform has
+only its DNS records, `netbird-relay` (A, AAAA): it neither creates nor
+installs that VM ([The VM at OVH](nixos/README.md#the-vm-at-ovh)).
 
 ip-valet's API accepts only clients with a certificate from ip-valet's CA.
 The CA's certificate, and the ingress setting that requires it, are in
@@ -129,8 +134,8 @@ are as described in the setup document (Personal Cloud Infrastructure). Then:
 
    and commit `terraform/.terraform.lock.hcl`. Renovate keeps it current.
 4. **Required status checks** on `main` once the workflows have run once:
-   `plan`, `Lint`, `Build authentik`, `Build ip-valet`, `Build netbird` and
-   `VM test`.
+   `plan`, `Lint`, `Build authentik`, `Build ip-valet`, `Build netbird`,
+   `Build netbird-relay` and `VM test`.
 
 The first merge to `main` then creates the VMs, with empty data disks: set
 them up as a new VM's ([A new VM](nixos/README.md#a-new-vm)), or, with backups to
@@ -203,8 +208,9 @@ everything on it will be deleted.
   SSH access details). Only `main`, through the `production` environment, can
   apply.
 - The VMs hold no AWS credentials; Lightsail has no instance roles. Their
-  secrets reach them encrypted, and are written under `/srv/secrets`, each
-  readable only by root or the service that uses it.
+  secrets reach them encrypted, and are written under `/srv/secrets` (on
+  netbird-relay, in memory alone), each readable only by root or the service
+  that uses it.
 - SSH is open to the internet, keys only, and only for `admin`.
   Lightsail's browser SSH is off, and Lightsail's default key is never read.
 
@@ -219,7 +225,7 @@ everything on it will be deleted.
 | S3 state bucket | < 0.10 |
 | **Total** | **about 52.10** |
 
-Borg's Storage Box is not counted here.
+Borg's Storage Box and the VPS at OVH are not counted here.
 
 ## Not done yet
 

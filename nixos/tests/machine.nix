@@ -1,5 +1,5 @@
 # What stands in for the outside in every VM's test: an empty disk, secrets made
-# for the test, a Borg repository on the VM, and a web server that writes down what
+# for the test, a Borg repository on the VM (test.dataDisk), and a web server that writes down what
 # healthchecks.io and Pushover would get.
 {
   config,
@@ -54,22 +54,31 @@ let
   '';
 in
 {
-  options.test.secrets = lib.mkOption {
-    type = lib.types.attrsOf lib.types.str;
-    default = { };
-    description = "Secrets whose value the test checks. The others are \"test\".";
+  options.test = {
+    secrets = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      description = "Secrets whose value the test checks. The others are \"test\".";
+    };
+    dataDisk = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether the VM has a data disk, and backups.";
+    };
   };
 
   config = {
     virtualisation = {
       memorySize = 2048;
-      emptyDiskImages = [ 1024 ];
+      emptyDiskImages = lib.optional config.test.dataDisk 1024;
       # Only the interface the VM reaches the outside with, as on Lightsail.
       vlans = [ ];
-      fileSystems = import ../modules/data-disk-mounts.nix {
-        inherit lib;
-        docker = config.virtualisation.docker.enable;
-      };
+      fileSystems = lib.mkIf config.test.dataDisk (
+        import ../modules/data-disk-mounts.nix {
+          inherit lib;
+          docker = config.virtualisation.docker.enable;
+        }
+      );
     };
 
     sops.defaultSopsFile = lib.mkForce "${secrets}/secrets.yaml";
@@ -77,7 +86,7 @@ in
     sops.validateSopsFiles = false;
     environment.etc."test/age.key".source = "${secrets}/age.key";
 
-    cloud.nightly = {
+    cloud.nightly = lib.mkIf config.test.dataDisk {
       repo = lib.mkForce "/var/lib/borg-repo";
       keepLast = 2;
     };

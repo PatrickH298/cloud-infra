@@ -27,7 +27,7 @@ jobs:
       # One VM's failure says nothing about the others.
       fail-fast: false
       matrix:
-        vm: [authentik, ip-valet, netbird]
+        vm: [authentik, ip-valet, netbird, netbird-relay]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -43,6 +43,8 @@ jobs:
       - name: Build its system and disk script
         run: nix build --print-build-logs --no-link --no-update-lock-file ".#checks.x86_64-linux.$VM"
       - name: Check its stacks' compose files, as the VM runs them
+        # netbird-relay has none.
+        if: matrix.vm != 'netbird-relay'
         run: nix build --print-build-logs --no-link --no-update-lock-file ".#checks.x86_64-linux.$VM-stacks"
       - name: Check every .nix file is as nixfmt writes it (nix fmt fixes it)
         run: git ls-files -z '*.nix' | xargs -0 nix fmt -- --check
@@ -59,8 +61,8 @@ jobs:
           persist-credentials: false
       - name: Install Nix
         run: ../ci/install-nix.sh
-      - name: Run tests/ip-valet.nix, tests/authentik.nix and tests/netbird.nix, two at a time
+      - name: Run tests/ip-valet.nix, authentik.nix, netbird.nix and netbird-relay.nix, two at a time
         run: >-
           nix build --print-build-logs --no-link --no-update-lock-file --max-jobs 2
           .#checks.x86_64-linux.vm-ip-valet .#checks.x86_64-linux.vm-authentik
-          .#checks.x86_64-linux.vm-netbird
+          .#checks.x86_64-linux.vm-netbird .#checks.x86_64-linux.vm-netbird-relay

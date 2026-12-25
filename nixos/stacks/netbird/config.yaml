@@ -1,0 +1,50 @@
+# The NetBird server's settings. No secret is here: they are in its environment
+# (compose.yml). Who reaches what is not here either: that is in its database,
+# and set in the dashboard.
+server:
+  listenAddress: ":8080"
+  exposedAddress: "https://netbird.holderhub.net:443"
+  healthcheckAddress: "127.0.0.1:9000"
+  logLevel: "info"
+  logFile: "console"
+  dataDir: "/var/lib/netbird/"
+
+  # Where two devices find no direct way, the relay on Nexus passes their
+  # traffic on, still encrypted between the two. Naming one here turns off the
+  # server's own, which would count against this VM's traffic allowance.
+  relays:
+    addresses:
+      - "rels://netbird-relay.holderhub.net:33080"
+    credentialsTTL: "24h"
+  # What tells a device its public address, so that others find a direct way
+  # to it. Cloudflare's, free and open to all. It sees the address, and none
+  # of the traffic. The server's own would need another port open here, and
+  # naming a relay above turns it off.
+  stuns:
+    - uri: "stun:stun.cloudflare.com:3478"
+
+  disableAnonymousMetrics: true
+  disableGeoliteUpdate: true
+
+  auth:
+    issuer: "https://netbird.holderhub.net/oauth2"
+    signKeyRefreshEnabled: true
+    dashboardRedirectURIs:
+      - "https://netbird.holderhub.net/nb-auth"
+      - "https://netbird.holderhub.net/nb-silent-auth"
+    dashboardPostLogoutRedirectURIs:
+      - "https://netbird.holderhub.net/"
+    cliRedirectURIs:
+      - "http://localhost:53000/"
+
+  store:
+    engine: "sqlite"
+
+  reverseProxy:
+    # Traefik's addresses on the edge network (stacks/ingress/compose.yaml):
+    # the clients' own addresses are what it says they are.
+    trustedHTTPProxies: &traefik
+      - "172.30.255.2/32"
+      - "fd27:5cba:a08c:1::2/128"
+    # The same for gRPC. By default, everyone is believed.
+    trustedPeers: *traefik

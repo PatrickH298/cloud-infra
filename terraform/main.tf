@@ -34,16 +34,16 @@ locals {
     }
 
     headscale = {
+      # The VM's own name is "netbird", for what it runs. The key stays
+      # "headscale", what it ran before, for the reason below at ip-valet.
       generation = 1
-      # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month. Headscale needs far
-      # less, but the VM builds its own system, and evaluating one takes
-      # about 1 GB (nixos/modules/deploy.nix).
+      # 2 vCPU, 2 GB RAM, 60 GB system disk, $12/month. The VM builds its own
+      # system, and evaluating one takes about 1 GB (nixos/modules/deploy.nix).
       bundle_id = "small_3_0"
-      # Headscale's database and keys take a few MB: this is Lightsail's
-      # smallest disk.
+      # NetBird's databases take a few MB: this is Lightsail's smallest disk.
       disk_size_gb = 8
       dns_records = [
-        { name = "headscale", types = ["A", "AAAA"], cutover = false },
+        { name = "netbird", types = ["A", "AAAA"], cutover = false },
       ]
     }
 

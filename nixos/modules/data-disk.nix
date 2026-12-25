@@ -4,7 +4,12 @@
 #
 # Nothing here formats it. A new VM's empty disk gets its filesystem by hand
 # (README.md, "A new VM").
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   docker = config.virtualisation.docker.enable;
 in
@@ -18,5 +23,24 @@ in
       "/srv"
       "/var/lib/docker/volumes"
     ];
+  };
+
+  # What is mounted there, on a disk that has never held a stack's volumes.
+  # Part of the mounts at boot, so without the usual dependencies, which wait
+  # for them.
+  systemd.services.docker-volumes-directory = lib.mkIf docker {
+    description = "Make the directory of Docker's volumes on the data disk";
+    requiredBy = [ "var-lib-docker-volumes.mount" ];
+    before = [ "var-lib-docker-volumes.mount" ];
+    unitConfig = {
+      DefaultDependencies = false;
+      RequiresMountsFor = [ "/srv" ];
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      # As Docker makes it.
+      ExecStart = "${lib.getExe' pkgs.coreutils "install"} -d -m 0701 /srv/docker /srv/docker/volumes";
+    };
   };
 }

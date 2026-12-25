@@ -1,0 +1,130 @@
+# NetBird: the server its devices sign in to and learn of each other from, and
+# its dashboard, at https://netbird.holderhub.net. README.md says how it fits
+# together. The ingress (stacks/ingress) brings TLS, the certificate and
+# CrowdSec.
+#
+# What this VM does not do is relay: the devices' traffic goes from one to the
+# other, or through the relay on Nexus (config.yaml).
+name: netbird
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  # Management, signal and the sign-in service (Dex), in one process.
+  server:
+    image: netbirdio/netbird-server:0.85.1@sha256:8d678300c3fce70c627a86e44b3878bfc1ed491be21cc2cfb397aaae231fb6d8
+    # A uid of its own: /srv/netbird belongs to it (hosts/headscale/stacks.nix).
+    user: "1502:1502"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    pids_limit: 256
+    environment:
+      # It looks up which country a device connects from in a database it
+      # downloads at its first start, and exits if it cannot.
+      NB_DISABLE_GEOLOCATION: "true"
+      # Lets setup.sh have a token along with the first account. It counts for
+      # /api/setup alone, which the ingress does not pass on (see the labels).
+      NB_SETUP_PAT_ENABLED: "true"
+    # NB_AUTH_SECRET, NB_STORE_ENCRYPTION_KEY and
+    # NB_IDP_SESSION_COOKIE_ENCRYPTION_KEY (README.md, "Secrets").
+    env_file:
+      - path: /srv/secrets/netbird.env
+        required: true
+    # The image has no curl.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /api/instance HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          read -r line <&3 && [[ $$line == *" 200 "* ]]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
+    # Its databases are SQLite: time to close them.
+    stop_grace_period: 30s
+    networks: [edge]
+    volumes:
+      - type: bind
+        source: ./config.yaml
+        target: /etc/netbird/config.yaml
+        read_only: true
+      - type: bind
+        source: /srv/netbird
+        target: /var/lib/netbird
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    labels:
+      traefik.enable: "true"
+      # Devices: gRPC, with streams that stay open as long as the device is
+      # connected. So no read timeout on this VM's ingress
+      # (hosts/headscale/stacks.nix), and no WAF on these two paths
+      # (stacks/ingress/traefik/dynamic/crowdsec.yaml): it would wait for the
+      # stream's end.
+      traefik.http.routers.netbird-grpc.rule: >-
+        Host(`netbird.holderhub.net`) &&
+        (PathPrefix(`/management.ManagementService/`) || PathPrefix(`/signalexchange.SignalExchange/`))
+      traefik.http.routers.netbird-grpc.service: netbird-grpc
+      traefik.http.services.netbird-grpc.loadbalancer.server.port: "8080"
+      traefik.http.services.netbird-grpc.loadbalancer.server.scheme: h2c
+      # The dashboard's API and the sign-in. Not /api/setup: whoever calls it
+      # first owns the network, so only setup.sh can, on the VM.
+      traefik.http.routers.netbird-api.rule: >-
+        Host(`netbird.holderhub.net`) && (PathPrefix(`/api`) || PathPrefix(`/oauth2`)) &&
+        !Path(`/api/setup`) && !PathPrefix(`/api/setup/`)
+      traefik.http.routers.netbird-api.service: netbird-api
+      traefik.http.services.netbird-api.loadbalancer.server.port: "8080"
+
+  # Static pages that talk to the server's API from the browser.
+  dashboard:
+    image: netbirdio/dashboard:v2.102.1-rootless@sha256:de280a2af7924073aedcec8d9dd33c283dcd6e4a3f348210bda59d4c9b7324a2
+    # Runs as 10001. Its root filesystem is writable: at its start it writes
+    # the settings below into its pages.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
+    pids_limit: 64
+    environment:
+      NETBIRD_MGMT_API_ENDPOINT: https://netbird.holderhub.net
+      NETBIRD_MGMT_GRPC_API_ENDPOINT: https://netbird.holderhub.net
+      USE_AUTH0: "false"
+      AUTH_AUTHORITY: https://netbird.holderhub.net/oauth2
+      AUTH_AUDIENCE: netbird-dashboard
+      AUTH_CLIENT_ID: netbird-dashboard
+      AUTH_SUPPORTED_SCOPES: openid profile email groups
+      AUTH_REDIRECT_URI: /nb-auth
+      AUTH_SILENT_REDIRECT_URI: /nb-silent-auth
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    networks: [edge]
+    labels:
+      traefik.enable: "true"
+      # Everything the server's routers leave: their longer rules go first.
+      traefik.http.routers.netbird-dashboard.rule: Host(`netbird.holderhub.net`)
+      traefik.http.routers.netbird-dashboard.service: netbird-dashboard
+      traefik.http.services.netbird-dashboard.loadbalancer.server.port: "8080"
+
+networks:
+  edge:
+    external: true

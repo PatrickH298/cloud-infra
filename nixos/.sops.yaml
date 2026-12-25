@@ -22,7 +22,7 @@ creation_rules:
           - *patrick
           - *patrick2
           - *authentik
-  - path_regex: secrets/headscale(\.yaml|-policy\.hujson|-services\.json)$
+  - path_regex: secrets/headscale(-netbird)?\.yaml$
     key_groups:
       - age:
           - *patrick

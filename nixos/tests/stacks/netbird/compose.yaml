@@ -1,0 +1,24 @@
+# Stands in for NetBird in tests/headscale.nix: healthy only once the secrets are
+# in its environment and it can write its state as its own user.
+name: netbird
+
+services:
+  server:
+    image: stack-test:latest
+    user: "1502:1502"
+    command: ["sleep", "infinity"]
+    init: true
+    restart: unless-stopped
+    env_file:
+      - path: /srv/secrets/netbird.env
+        required: true
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$NB_AUTH_SECRET\" = test-relay ] && [ -n \"$$NB_STORE_ENCRYPTION_KEY\" ] && touch /data/healthy"]
+      interval: 2s
+    networks: [shared]
+    volumes:
+      - /srv/netbird:/data
+
+networks:
+  shared:
+    external: true

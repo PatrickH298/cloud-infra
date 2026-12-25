@@ -88,7 +88,7 @@ resource "aws_lightsail_static_ip_attachment" "vm" {
 
 # The whole firewall: Lightsail closes every port not listed. SSH is open to
 # everyone, keys only (nixos/modules/base.nix); 80 and 443 go to the VM's
-# ingress, or to Headscale.
+# ingress.
 resource "aws_lightsail_instance_public_ports" "vm" {
   for_each = local.vms
 

@@ -1,10 +1,10 @@
 # cloud-infra
 
 Terraform for three VMs on Amazon Lightsail (us-east-2):
-[authentik](nixos/stacks/authentik/README.md) and
-[ip-valet](nixos/stacks/ip-valet/README.md), each behind the
-[Traefik + CrowdSec ingress](nixos/docs/ingress.md), and
-[Headscale](nixos/docs/headscale.md), a private network of Tailscale clients.
+[authentik](nixos/stacks/authentik/README.md),
+[ip-valet](nixos/stacks/ip-valet/README.md) and
+[NetBird](nixos/stacks/netbird/README.md), a private network between devices, each
+behind the [Traefik + CrowdSec ingress](nixos/docs/ingress.md).
 
 Terraform builds the VMs, their data disks, static IPv4 addresses, firewalls
 and Cloudflare records from this repository. Nothing on a VM needs to survive
@@ -27,9 +27,8 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
  │ cloud-infra         │ apply (main)        │ VMs: authentik, headscale and    │
  │  terraform/         │ ──────────────────► │  ip-valet (bytebandit)           │
  │                     │ + Cloudflare DNS    │ each: NixOS, /srv: data disk     │
- │  nixos/             │ ◄────────────────── │  ingress + its stack, or         │
- └─────────────────────┘ each VM polls main  │  Headscale                       │
-                                             └──────────────────────────────────┘
+ │  nixos/             │ ◄────────────────── │  ingress + its stack             │
+ └─────────────────────┘ each VM polls main  └──────────────────────────────────┘
 ```
 
 ## Layout
@@ -46,16 +45,17 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 
 | | authentik | ip-valet | headscale |
 | --- | --- | --- | --- |
-| Host name | `authentik` | `bytebandit` | `headscale` |
+| Host name | `authentik` | `bytebandit` | `netbird` |
 | Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month | `small_3_0`, $12/month |
 | Data disk at `/srv` | 16 GB | 16 GB | 8 GB |
-| Runs | ingress, [authentik](nixos/stacks/authentik/README.md) | ingress, [ip-valet](nixos/stacks/ip-valet/README.md) | [Headscale](nixos/docs/headscale.md), without containers |
-| DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) | `headscale` (A, AAAA) |
+| Runs | ingress, [authentik](nixos/stacks/authentik/README.md) | ingress, [ip-valet](nixos/stacks/ip-valet/README.md) | ingress, [NetBird](nixos/stacks/netbird/README.md) |
+| DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) | `netbird` (A, AAAA) |
 
 `auth` and `bytebandit` are [cut over](#cutover) from the old servers.
-Everything is in `terraform/main.tf`. The ip-valet VM keeps its name here:
-Lightsail names the VM, its disk and its address after it, so renaming it
-would replace all three.
+Everything is in `terraform/main.tf`. The ip-valet and headscale VMs keep their
+names here: Lightsail names the VM, its disk and its address after it, so
+renaming one would replace all three. headscale ran Headscale until December
+2026.
 
 ip-valet's API accepts only clients with a certificate from ip-valet's CA.
 The CA's certificate, and the ingress setting that requires it, are in

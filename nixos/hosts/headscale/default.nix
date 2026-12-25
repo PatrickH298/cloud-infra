@@ -1,20 +1,23 @@
-# The headscale VM, serving headscale.holderhub.net. It runs no containers:
-# Headscale is a NixOS service (headscale.nix).
+# The VM that serves netbird.holderhub.net. Terraform and Lightsail call it
+# headscale, after what it ran until December 2026: its disk and its address
+# are named after it, so another name would replace them
+# (terraform/main.tf).
 {
   imports = [
     ../../modules
-    ./headscale.nix
+    ./stacks.nix
   ];
 
-  networking.hostName = "headscale";
+  networking.hostName = "netbird";
+  # comin looks up the configuration under the VM's name in flake.nix.
+  services.comin.hostname = "headscale";
   sops.defaultSopsFile = ../../secrets/headscale.yaml;
 
   cloud.nightly = {
-    # After authentik's and ip-valet's runs. Headscale asks authentik for its
-    # settings when it starts, so authentik is up again by then.
+    # After authentik's and ip-valet's runs.
     startAt = "05:30 America/New_York";
-    # subN: the Storage Box sub-account made for this VM (README.md, "A new
-    # VM").
+    # Headscale's archives are in it too, under headscale-: nothing deletes
+    # those.
     repo = "ssh://u651803-sub3@u651803-sub3.your-storagebox.de:23/./borg";
     knownHost = "[u651803-sub3.your-storagebox.de]:23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIICf9svRenC/PLKIL9nk6K/pxQgoiFC41wTNvoIncOxs";
   };

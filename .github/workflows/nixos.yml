@@ -43,8 +43,6 @@ jobs:
       - name: Build its system and disk script
         run: nix build --print-build-logs --no-link --no-update-lock-file ".#checks.x86_64-linux.$VM"
       - name: Check its stacks' compose files, as the VM runs them
-        # headscale has none.
-        if: matrix.vm != 'headscale'
         run: nix build --print-build-logs --no-link --no-update-lock-file ".#checks.x86_64-linux.$VM-stacks"
       - name: Check every .nix file is as nixfmt writes it (nix fmt fixes it)
         run: git ls-files -z '*.nix' | xargs -0 nix fmt -- --check

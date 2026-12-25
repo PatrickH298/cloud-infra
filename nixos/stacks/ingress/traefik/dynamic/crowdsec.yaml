@@ -43,6 +43,12 @@ http:
           crowdsecAppsecUnreachableBlock: false
           # Bodies larger than this are inspected up to this size only.
           crowdsecAppsecBodyLimit: 10485760
+          # Not sent to AppSec, though IP bans still apply: what NetBird's
+          # devices keep open as streams (stacks/netbird/compose.yml). The
+          # plugin would wait for the end of the body, which never comes.
+          crowdsecAppsecExcludedLocations:
+            - netbird.holderhub.net/management.ManagementService/
+            - netbird.holderhub.net/signalexchange.SignalExchange/
 
           # --- client addresses ------------------------------------------------
           # Nothing proxies in front of Traefik: it reads the client address

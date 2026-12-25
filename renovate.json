@@ -116,6 +116,16 @@
       "separateMinorPatch": true
     },
     {
+      "description": "NetBird's server, and the client its smoke test runs, which are released together. The relay and the client on Nexus follow by themselves: devices and servers of nearby versions work together",
+      "matchPackageNames": ["netbirdio/netbird-server", "netbirdio/netbird"],
+      "groupName": "NetBird"
+    },
+    {
+      "description": "The dashboard's rootless variant: its tags end in -rootless",
+      "matchPackageNames": ["netbirdio/dashboard"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>rootless)$"
+    },
+    {
       "description": "ip-valet's images are built together, from one commit",
       "matchPackageNames": ["ghcr.io/patrickh298/ip-valet-*"],
       "groupName": "ip-valet images"

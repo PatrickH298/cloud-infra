@@ -2,5 +2,5 @@
 # or a YAML value breaks it.
 * text=auto eol=lf
 # Readable diffs of the encrypted files, for a Git that is told how
-# (nixos/docs/headscale.md, "Who reaches what").
+# (nixos/README.md, "Secrets").
 nixos/secrets/* diff=sops

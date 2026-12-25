@@ -95,6 +95,33 @@ GitHub cannot show what changed. Git on your workstation can, once told how:
 git config diff.sops.textconv "nix shell nixpkgs#sops -c sops decrypt"
 ```
 
+## The services' names
+
+Devices open the services on Nexus at their usual names, such as
+`https://tv.holderhub.net`, wherever they are: Headscale tells them that these names
+are Nexus, at its address in this network. Everyone else asks DNS as before.
+`secrets/headscale-services.json` lists the names, without `.holderhub.net`, encrypted
+like the rules. In `nixos/`:
+
+```bash
+nix shell nixpkgs#sops -c sops secrets/headscale-services.json
+```
+
+```json
+{
+  "addresses": ["100.64.0.1", "fd7a:115c:a1e0::1"],
+  "names": ["tv", "read"]
+}
+```
+
+- **`addresses`** are what `tailscale ip` prints on Nexus. They change if Nexus joins
+  anew.
+- **A name here opens nothing.** The rules decide who reaches Nexus and which service
+  it opens; a name without a rule gets a refusal.
+- **A mistake** in the file sends a Pushover, and the last names stay in force until
+  Headscale restarts, at the latest in the nightly run. Then there are none.
+- **On Linux,** a device finds the names only with `--accept-dns`, which is the default.
+
 ## Adding a device
 
 Install Tailscale's client, then:

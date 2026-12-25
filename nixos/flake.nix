@@ -43,18 +43,13 @@
             { nixpkgs.hostPlatform = system; }
           ];
         };
-      vms = {
-        authentik = host ./hosts/authentik;
-        ip-valet = host ./hosts/ip-valet;
-        netbird = host ./hosts/netbird;
-      };
     in
     {
       # Named as Terraform names the VMs (terraform/main.tf).
-      nixosConfigurations = vms // {
-        # The netbird VM's comin looks for its old name until it has deployed
-        # this. To go in the next change.
-        headscale = vms.netbird;
+      nixosConfigurations = {
+        authentik = host ./hosts/authentik;
+        ip-valet = host ./hosts/ip-valet;
+        netbird = host ./hosts/netbird;
       };
 
       # The version flake.lock's nixpkgs has, for install.sh.
@@ -68,7 +63,7 @@
           pkgs.linkFarm name {
             inherit (vm.config.system.build) toplevel diskoScript;
           }
-        ) vms
+        ) self.nixosConfigurations
         # <vm>-stacks: its stacks' compose files, as the VM runs them, and each
         # stack's own checks.
         // lib.mapAttrs' (
@@ -91,7 +86,7 @@
                 touch $out
               ''
           )
-        ) vms
+        ) self.nixosConfigurations
         # vm-<vm>: its configuration in a VM, with an empty data disk, and
         # small stand-ins for its stacks.
         // lib.mapAttrs' (
@@ -102,7 +97,7 @@
               node.specialArgs = { inherit inputs; };
             }
           )
-        ) vms;
+        ) self.nixosConfigurations;
 
       formatter.${system} = pkgs.nixfmt;
     };

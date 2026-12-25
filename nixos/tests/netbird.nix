@@ -26,11 +26,11 @@
       };
       # In the test's own secrets file, like the others.
       sops.secrets =
-        lib.genAttrs [ "netbird-relay-secret" "netbird-session-key" "netbird-store-key" ]
+        lib.genAttrs [ "netbird-relay-auth-secret" "netbird-session-key" "netbird-store-key" ]
           (_: {
             sopsFile = lib.mkForce config.sops.defaultSopsFile;
           });
-      test.secrets.netbird-relay-secret = "test-relay";
+      test.secrets.netbird-relay-auth-secret = "test-relay";
     };
 
   testScript = builtins.readFile ./helpers.py + ''

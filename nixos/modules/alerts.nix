@@ -71,9 +71,9 @@ in
 
     cloud.alerts.onFailure = [
       "comin"
-      "docker"
       "nightly"
     ]
+    ++ lib.optional config.virtualisation.docker.enable "docker"
     ++ map (s: "stack-${s}") (lib.attrNames config.cloud.stacks);
 
     environment.systemPackages = [ sender ];

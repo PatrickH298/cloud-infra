@@ -12,17 +12,18 @@ to it. CI builds it first, so merge only once it has passed.
 
 | Path | What it is |
 | --- | --- |
-| `hosts/<vm>/` | What one VM has of its own: its name, its stacks, their secrets, its backup repository |
+| `hosts/<vm>/` | What one VM has of its own: its name, its stacks (or, on headscale, its one service), their secrets, its backup repository |
 | `modules/` | What every VM has, one file for each subject. Each says why it is as it is |
-| `docs/` | The ingress: [what it does](docs/ingress.md), [putting a service behind it](docs/adding-a-service.md), [operating it](docs/operations.md) |
+| `docs/` | The ingress: [what it does](docs/ingress.md), [putting a service behind it](docs/adding-a-service.md), [operating it](docs/operations.md). And [Headscale](docs/headscale.md) |
 | `stacks/` | The compose stacks: [`authentik`](stacks/authentik/README.md), [`ip-valet`](stacks/ip-valet/README.md), and the ingress (Traefik and CrowdSec) |
 | `secrets/<vm>.yaml` | The VM's secrets, encrypted |
 | `scripts/` | The nightly run, and the encrypted Pushover messages |
 | `tests/` | Each VM's configuration in a VM: the first boots, the secrets, the nightly run, the alerts. And the ingress with its real images |
 | `install.sh`, `start.sh` | What Terraform runs on a new VM |
 
-The VMs are ip-valet (it calls itself `bytebandit`) and authentik. Both ran
-Debian until December 2026, managed by Ansible.
+The VMs are ip-valet (it calls itself `bytebandit`), authentik and headscale. The
+first two ran Debian until December 2026, managed by Ansible. headscale has no
+containers, and no Docker: Headscale is a NixOS service.
 
 ## How a VM runs
 
@@ -33,7 +34,7 @@ Debian until December 2026, managed by Ansible.
   the stacks, backs up `/srv` with Borg, starts them again, and keeps the
   newest 30 archives. Then it reboots if a deployment brought a new kernel. If
   anything failed, it does not reboot, and sends a Pushover. authentik's is at
-  04:30, so it is back up when ip-valet starts.
+  04:30, so it is back up when ip-valet starts, and headscale's at 05:30.
 - **Updates** come from Renovate (`renovate.json`) as pull requests. Only the
   daily `flake.lock` update merges itself.
   - Once a day, if any flake input has moved, one pull request moves them all
@@ -53,7 +54,7 @@ Debian until December 2026, managed by Ansible.
     `flake.lock` to match, which CI refuses: run `nix flake update nixpkgs`
     here, on its branch, and push the new `flake.lock`.
 - **Alerts** (`modules/alerts.nix`): a Pushover, end-to-end encrypted, when a
-  stack, the nightly run, Docker or comin fails. healthchecks.io notices a VM
+  stack, Headscale, the nightly run, Docker or comin fails. healthchecks.io notices a VM
   that is down.
 - **State** is on the data disk, `/srv`, alone. The system disk can be thrown
   away.
@@ -108,13 +109,106 @@ merge: the VM restarts the stack that uses it. After a change to `.sops.yaml`,
 | `pushover-token`, `pushover-user`, `pushover-e2ee-key` | Pushover's application token, your user key, and the end-to-end key in your Pushover apps |
 | `cloudflare-dns-token` | Traefik's Cloudflare token, for the wildcard certificate |
 | `authentik-env` | authentik's, as the lines of one file ([its README](stacks/authentik/README.md#secrets)) |
+| `headscale-oidc-client-secret` | The secret of Headscale's provider in authentik ([its page](docs/headscale.md#authentik)) |
+| `headscale-policy` | Who reaches what in Headscale's network. A file of its own, `secrets/headscale-policy.hujson` ([its page](docs/headscale.md#who-reaches-what)) |
 | `ipvalet-*` | ip-valet's ([its README](stacks/ip-valet/README.md#secrets)) |
+
+## A new VM
+
+Its key, its secrets and its place for backups come first, in the pull request
+that adds it to `terraform/main.tf`: the plan fails until its secrets are
+encrypted to its key. On your workstation, in this directory, for a VM called
+`headscale`:
+
+1. **Its key.** Keep the file until step 6. The second command prints the public
+   half, which replaces `age1replace-me` in `.sops.yaml`:
+
+   ```bash
+   nix shell nixpkgs#age -c age-keygen -pq -o ~/headscale-age.key
+   ```
+
+   ```bash
+   nix shell nixpkgs#age -c age-keygen -y ~/headscale-age.key
+   ```
+
+2. **Its backups.** In Hetzner's console, a new sub-account of the Storage Box
+   with its own directory, SSH and external reachability. Its number goes where
+   `hosts/headscale/default.nix` says `subN`. Then an SSH key for it, which
+   the last command installs with the sub-account's password:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C headscale -f ~/headscale-borg
+   ```
+
+   ```bash
+   ssh-copy-id -p 23 -s -i ~/headscale-borg.pub u651803-subN@u651803-subN.your-storagebox.de
+   ```
+
+3. **Its heartbeat.** A new check in healthchecks.io, with a period of 5 minutes.
+4. **Its secrets.** The first command opens them in your editor, to replace every
+   `replace-me` ([Secrets](#secrets) says what each is; `borg-ssh-key` is
+   `~/headscale-borg`, the whole file; a long new passphrase, which your password
+   manager keeps too; Pushover's three are the same as in `authentik.yaml`). The
+   second encrypts them to the VM's key as well:
+
+   ```bash
+   nix shell nixpkgs#sops -c sops secrets/headscale.yaml
+   ```
+
+   ```bash
+   nix shell nixpkgs#sops -c sops updatekeys secrets/headscale.yaml
+   ```
+
+   Headscale's access rules are a second file. Put your authentik user name where it
+   says `replace-me`, or you are no admin and reach only what everyone does:
+
+   ```bash
+   nix shell nixpkgs#sops -c sops secrets/headscale-policy.hujson
+   ```
+
+   ```bash
+   nix shell nixpkgs#sops -c sops updatekeys secrets/headscale-policy.hujson
+   ```
+
+5. **Merge**, once every check has passed. The apply creates the VM, installs it,
+   and then waits 20 minutes for it to answer, which it does only after step 6.
+6. **Its data disk**, once the apply's log says `waiting for headscale to
+   answer`. Nothing here ever formats a disk, so this is by hand. `lsblk` shows
+   which one it is: the 8 GB one, without partitions. If that is not
+   `nvme1n1`, change the second command.
+
+   ```bash
+   ssh admin@headscale.holderhub.net lsblk
+   ```
+
+   ```bash
+   ssh -t admin@headscale.holderhub.net sudo mkfs.ext4 -L srv-data /dev/nvme1n1
+   ```
+
+   ```bash
+   ssh admin@headscale.holderhub.net 'sudo udevadm settle && sudo mount /srv && sudo install -d -m 0700 /srv/secrets && sudo install -m 0400 /dev/stdin /srv/secrets/age.key' < ~/headscale-age.key
+   ```
+
+   ```bash
+   ssh admin@headscale.holderhub.net sudo reboot
+   ```
+
+   If the 20 minutes ran out first, re-run the apply job.
+7. **Its first backup.** `borg-run init` makes the repository. The key it
+   exports belongs in your password manager, with the passphrase:
+
+   ```bash
+   ssh -t admin@headscale.holderhub.net 'sudo borg-run init --encryption repokey-blake2 && sudo borg-run key export && sudo systemctl start nightly && systemctl --failed'
+   ```
+
+Then delete `~/headscale-age.key` and `~/headscale-borg`: the VM has both, and
+the first is in its backups. `Build <vm>` joins the checks that `main` requires.
 
 ## Rebuilding a VM
 
 Bump its `generation` in `terraform/main.tf` and merge. The apply builds the
 system, replaces the VM, installs NixOS from `main`, attaches the data disk, and
-waits for the ingress to answer. The VM's sites are down from the replacement
+waits for port 80 to answer. The VM's sites are down from the replacement
 until their stacks are up again. When the VMs were first installed, that took six
 minutes for ip-valet and twenty for authentik: the install uses up the VM's burst
 allowance, and Lightsail then slows its CPU while Docker still unpacks the
@@ -168,7 +262,7 @@ a disk. This has not been rehearsed:
 In this directory:
 
 ```bash
-nix build .#checks.x86_64-linux.{authentik,ip-valet}
+nix build .#checks.x86_64-linux.{authentik,headscale,ip-valet}
 ```
 
 ```bash
@@ -176,7 +270,7 @@ nix build .#checks.x86_64-linux.{authentik,ip-valet}-stacks
 ```
 
 ```bash
-nix build .#checks.x86_64-linux.vm-{authentik,ip-valet}
+nix build .#checks.x86_64-linux.vm-{authentik,headscale,ip-valet}
 ```
 
 ```bash

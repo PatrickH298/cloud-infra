@@ -1,17 +1,18 @@
 # cloud-infra
 
-Terraform for two VMs on Amazon Lightsail (us-east-2): one runs
-[authentik](nixos/stacks/authentik/README.md), the other
-[ip-valet](nixos/stacks/ip-valet/README.md), each
-behind the [Traefik + CrowdSec ingress](nixos/docs/ingress.md).
+Terraform for three VMs on Amazon Lightsail (us-east-2):
+[authentik](nixos/stacks/authentik/README.md) and
+[ip-valet](nixos/stacks/ip-valet/README.md), each behind the
+[Traefik + CrowdSec ingress](nixos/docs/ingress.md), and
+[Headscale](nixos/docs/headscale.md), a private network of Tailscale clients.
 
 Terraform builds the VMs, their data disks, static IPv4 addresses, firewalls
 and Cloudflare records from this repository. Nothing on a VM needs to survive
 a rebuild except its data disk.
 
-Both run NixOS. Their whole systems, stacks included, are in
+All run NixOS. Their whole systems, stacks included, are in
 [`nixos/`](nixos/README.md) here: Terraform installs a VM's once, and the VM
-then follows `main` by itself. Until December 2026 they ran Debian, set up and
+then follows `main` by itself. Until December 2026 the first two ran Debian, set up and
 maintained by Ansible ([infra-ansible](https://github.com/PatrickH298/infra-ansible));
 Git history has how.
 
@@ -23,11 +24,11 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 ```
  GitHub                                      AWS Lightsail, us-east-2
  ┌─────────────────────┐ plan (PR)           ┌──────────────────────────────────┐
- │ cloud-infra         │ apply (main)        │ authentik VM     ip-valet VM     │
- │  terraform/         │ ──────────────────► │  NixOS           NixOS           │
- │                     │ + Cloudflare DNS    │                  (bytebandit)    │
- │  nixos/             │ ◄────────────────── │  /srv: data disk                 │
- └─────────────────────┘ each VM polls main  │  ingress + authentik / ip-valet  │
+ │ cloud-infra         │ apply (main)        │ VMs: authentik, headscale and    │
+ │  terraform/         │ ──────────────────► │  ip-valet (bytebandit)           │
+ │                     │ + Cloudflare DNS    │ each: NixOS, /srv: data disk     │
+ │  nixos/             │ ◄────────────────── │  ingress + its stack, or         │
+ └─────────────────────┘ each VM polls main  │  Headscale                       │
                                              └──────────────────────────────────┘
 ```
 
@@ -43,13 +44,13 @@ The VMs' secrets are in `nixos/secrets/`, which sops encrypts
 
 ## The VMs
 
-| | authentik | ip-valet |
-| --- | --- | --- |
-| Host name | `authentik` | `bytebandit` |
-| Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month |
-| Data disk at `/srv` | 16 GB | 16 GB |
-| Stacks | ingress, [authentik](nixos/stacks/authentik/README.md) | ingress, [ip-valet](nixos/stacks/ip-valet/README.md) |
-| DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) |
+| | authentik | ip-valet | headscale |
+| --- | --- | --- | --- |
+| Host name | `authentik` | `bytebandit` | `headscale` |
+| Lightsail bundle | `medium_3_0`: 2 vCPU, 4 GB, 80 GB, $24/month | `small_3_0`: 2 vCPU, 2 GB, 60 GB, $12/month | `small_3_0`, $12/month |
+| Data disk at `/srv` | 16 GB | 16 GB | 8 GB |
+| Runs | ingress, [authentik](nixos/stacks/authentik/README.md) | ingress, [ip-valet](nixos/stacks/ip-valet/README.md) | [Headscale](nixos/docs/headscale.md), without containers |
+| DNS | `auth` (A, AAAA) | `bytebandit`, `ipvalet-api` (A, AAAA), `ipv4-detect` (A), `ipv6-detect` (AAAA) | `headscale` (A, AAAA) |
 
 `auth` and `bytebandit` are [cut over](#cutover) from the old servers.
 Everything is in `terraform/main.tf`. The ip-valet VM keeps its name here:
@@ -64,8 +65,9 @@ The CA's certificate, and the ingress setting that requires it, are in
 ## How a VM is set up
 
 The apply that creates or rebuilds a VM installs NixOS on it, attaches its data
-disk and waits for its ingress to answer. Nothing is left to do by hand
-([nixos/README.md](nixos/README.md)).
+disk and waits for it to answer on port 80. After a rebuild, nothing is left to
+do by hand; a new VM's data disk is set up once
+([A new VM](nixos/README.md#a-new-vm)).
 
 ### What rebuilds a VM, and what does not
 
@@ -89,7 +91,7 @@ creates what the first one removed. Re-run the apply job on `main`.
 | Rebuilds | Does not rebuild |
 | --- | --- |
 | `generation`, `bundle_id` of a VM | Anything in `nixos/`: the VMs deploy it themselves |
-| `blueprint_id` (both VMs) | Keys in ssh-pubkeys: they come with `nixos/flake.lock` |
+| `blueprint_id` (every VM) | Keys in ssh-pubkeys: they come with `nixos/flake.lock` |
 | | `disk_size_gb` cannot change on an existing disk |
 
 The plan shows `forces replacement` on `aws_lightsail_instance` when a merge
@@ -128,10 +130,12 @@ are as described in the setup document (Personal Cloud Infrastructure). Then:
 
    and commit `terraform/.terraform.lock.hcl`. Renovate keeps it current.
 4. **Required status checks** on `main` once the workflows have run once:
-   `plan`, `Lint`, `Build authentik`, `Build ip-valet` and `VM test`.
+   `plan`, `Lint`, `Build authentik`, `Build headscale`, `Build ip-valet` and
+   `VM test`.
 
-The first merge to `main` then creates both VMs, with empty data disks: format
-and fill them as after a lost one ([Restoring](nixos/README.md#restoring)).
+The first merge to `main` then creates the VMs, with empty data disks: set
+them up as a new VM's ([A new VM](nixos/README.md#a-new-vm)), or, with backups to
+put back, as after a lost one ([Restoring](nixos/README.md#restoring)).
 Running Terraform locally works too, with the `personal` AWS profile and a
 Cloudflare token:
 
@@ -187,7 +191,7 @@ everything on it will be deleted.
 ## Security notes
 
 - Merging to `main` here applies Terraform. A merge can rebuild a VM, whose
-  services are down meanwhile. It also deploys to both VMs: whoever can push to
+  services are down meanwhile. It also deploys to every VM: whoever can push to
   `main` has root there. `main` is protected; keep it that way.
 - One update merges itself: Renovate's daily one of `nixos/flake.lock`
   (`renovate.json`), for which Terraform does not apply. `main` asks for an
@@ -211,9 +215,10 @@ everything on it will be deleted.
 | --- | --- |
 | Lightsail Medium, 4 GB (authentik) | 24.00 |
 | Lightsail Small, 2 GB (ip-valet) | 12.00 |
-| Two 16 GB data disks at $0.10/GB | 3.20 |
+| Lightsail Small, 2 GB (headscale) | 12.00 |
+| Data disks of 16, 16 and 8 GB at $0.10/GB | 4.00 |
 | S3 state bucket | < 0.10 |
-| **Total** | **about 39.30** |
+| **Total** | **about 52.10** |
 
 Borg's Storage Box is not counted here.
 

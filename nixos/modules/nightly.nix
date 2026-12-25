@@ -1,5 +1,6 @@
-# The nightly run: Borg takes /srv with the stacks stopped, then the VM
-# reboots if a deployment left it a new kernel. scripts/nightly.sh says how.
+# The nightly run: Borg takes /srv with the stacks (and what else writes there)
+# stopped, then the VM reboots if a deployment left it a new kernel.
+# scripts/nightly.sh says how.
 {
   config,
   lib,
@@ -46,11 +47,11 @@ let
       pkgs.coreutils
       config.services.comin.package
       config.systemd.package
-      config.virtualisation.docker.package
-    ];
+    ]
+    ++ lib.optional config.virtualisation.docker.enable config.virtualisation.docker.package;
     text = ''
       ${lib.toShellVars {
-        units = map (s: "stack-${s}.service") (lib.attrNames config.cloud.stacks);
+        units = map (s: "stack-${s}.service") (lib.attrNames config.cloud.stacks) ++ cfg.units;
         prefix = config.networking.hostName;
         keep_last = cfg.keepLast;
       }}
@@ -63,7 +64,12 @@ in
     startAt = mkOption {
       type = types.str;
       default = "05:00 America/New_York";
-      description = "When it runs, as systemd's OnCalendar takes it. The stacks are down meanwhile.";
+      description = "When it runs, as systemd's OnCalendar takes it. What runs on the VM is down meanwhile.";
+    };
+    units = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      description = "Units beside the stacks that keep state on /srv: stopped during the backup.";
     };
     repo = mkOption {
       type = types.str;

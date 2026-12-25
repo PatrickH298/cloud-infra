@@ -7,8 +7,8 @@
 #      not there yet, so the installer cannot touch it;
 #   3. lightsail.tf attaches the disk, the static IPv4 address and the
 #      firewall (its depends_on);
-#   4. nixos/start.sh reboots the VM with its disk, unless its ingress answers
-#      already, and waits for its ingress.
+#   4. nixos/start.sh reboots the VM with its disk, unless port 80 answers
+#      already, and waits until it does.
 #
 # After that the VM follows main by itself (nixos/modules/deploy.nix), and
 # Terraform does not touch its system again.
@@ -27,11 +27,13 @@ resource "terraform_data" "nixos_install" {
       # Checked on the pull request, not found out with the VM gone. Until the
       # VM has its key, .sops.yaml names a placeholder, which no secrets file
       # is encrypted to.
-      condition = strcontains(
-        file("${path.module}/../nixos/secrets/${each.key}.yaml"),
-        "recipient: ${regex("&${each.key} (\\S+)", file("${path.module}/../nixos/.sops.yaml"))[0]}\n",
-      )
-      error_message = "nixos/secrets/${each.key}.yaml is not encrypted to ${each.key}'s key in nixos/.sops.yaml: the VM could not read its secrets (nixos/README.md, \"Secrets\")."
+      condition = alltrue([
+        for name in fileset("${path.module}/../nixos/secrets", "${each.key}*") : strcontains(
+          file("${path.module}/../nixos/secrets/${name}"),
+          regex("&${each.key} (\\S+)", file("${path.module}/../nixos/.sops.yaml"))[0],
+        )
+      ])
+      error_message = "A file of ${each.key}'s in nixos/secrets is not encrypted to ${each.key}'s key in nixos/.sops.yaml: the VM could not read its secrets (nixos/README.md, \"Secrets\")."
     }
   }
 }

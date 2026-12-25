@@ -22,6 +22,7 @@
       imports = [
         ../hosts/ip-valet
         ./machine.nix
+        ./stacks.nix
       ];
       cloud.stacks.ip-valet.src = lib.mkForce ./stacks/ip-valet;
       test.secrets.ipvalet-postgres-password = "test-postgres";

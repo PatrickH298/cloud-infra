@@ -11,6 +11,7 @@
       imports = [
         ../hosts/authentik
         ./machine.nix
+        ./stacks.nix
       ];
       cloud.stacks.authentik.src = lib.mkForce ./stacks/authentik;
       test.secrets.authentik-env = ''

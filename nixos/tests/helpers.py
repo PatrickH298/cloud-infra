@@ -1,4 +1,4 @@
-# Put before each VM test's script (ip-valet.nix, authentik.nix).
+# Put before each VM test's script (ip-valet.nix, authentik.nix, headscale.nix).
 def containers():
     """Each container's id, by project and service."""
     out = machine.succeed(
@@ -12,7 +12,7 @@ def archives():
 
 
 def pushes():
-    return int(machine.succeed("grep -c 'POST /pushover .*encrypted=1' /var/log/stand-in.log || true"))
+    return int(machine.succeed("cat /var/log/stand-in.log 2>/dev/null | grep -c 'POST /pushover .*encrypted=1' || true"))
 
 
 def attach_data_disk():

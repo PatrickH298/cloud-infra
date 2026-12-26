@@ -219,6 +219,9 @@ It deploys `main`, updates and sends alerts like the others. What differs:
   replaced by an install, and the certificate comes back by itself.
   `cloud.nightly.repo = null` leaves the nightly run only the reboot for a new
   kernel, at 06:00.
+- **It runs the QEMU guest agent**, which OVH uses to take a consistent snapshot
+  or automated backup of a running VM. `systemctl status qemu-guest-agent` shows
+  it running. The VMs on Lightsail have none: AWS does not use it.
 - **A health check** every 15 minutes calls the relay at its public name, and
   sends an alert if it does not answer or its certificate has run out.
 

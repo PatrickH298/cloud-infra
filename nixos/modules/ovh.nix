@@ -1,6 +1,6 @@
 # What a VM at OVH has beside the rest (default.nix): its disk, its hardware,
-# its network. It has one disk, so /srv is a directory on it, and an install
-# erases everything (README.md, "The VM at OVH").
+# its network, the agent OVH talks to. It has one disk, so /srv is a directory
+# on it, and an install erases everything (README.md, "The VM at OVH").
 { config, lib, ... }:
 let
   cfg = config.cloud.ovh;
@@ -27,6 +27,10 @@ in
       "virtio_pci"
       "virtio_scsi"
     ];
+
+    # OVH asks it to hold the file system still while it takes a snapshot or an
+    # automated backup. It starts when OVH's channel for it is there.
+    services.qemuGuest.enable = true;
 
     networking = {
       useNetworkd = true;

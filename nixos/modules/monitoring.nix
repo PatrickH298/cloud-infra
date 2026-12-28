@@ -215,7 +215,13 @@ in
       vmagent = sender;
       cadvisor = lib.mkMerge [
         expendable
-        (lib.mkIf docker { partOf = [ "docker.service" ]; })
+        (lib.mkIf docker {
+          partOf = [ "docker.service" ];
+          # It asks Docker at its start, whose socket would start Docker.
+          # Without the data disk Docker cannot, and the boot would wait for
+          # the two of them again and again.
+          unitConfig.RequiresMountsFor = [ "/srv" ];
+        })
       ];
       prometheus-node-exporter = expendable;
     };

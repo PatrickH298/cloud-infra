@@ -377,6 +377,10 @@ check_not "clients cannot forge the client-certificate headers" grep -qi forged 
 check "other hosts still need no client certificate" test "$(status "https://$host/")" = 200
 docker rm -f ci-mtls >/dev/null
 
+log "Traefik's metrics"
+check "the VM reads them" grep -q '^traefik_entrypoint_requests_total' <<< "$(c http://172.30.254.2:8083/metrics)"
+check_not "they are not on the network the applications share" c http://172.30.255.2:8083/metrics
+
 log "container hardening"
 for svc in traefik crowdsec socket-proxy-traefik socket-proxy-crowdsec; do
   id=$("${ingress[@]}" ps -q "$svc")
@@ -385,8 +389,7 @@ for svc in traefik crowdsec socket-proxy-traefik socket-proxy-crowdsec; do
   check "$svc: all capabilities dropped, none added" \
     jq -e '(.[0].HostConfig.CapDrop | index("ALL")) and ((.[0].HostConfig.CapAdd // []) | length == 0)' <<< "$inspect"
   check "$svc: no-new-privileges" jq -e '.[0].HostConfig.SecurityOpt | index("no-new-privileges:true")' <<< "$inspect"
-  check "$svc: rotated logs (local driver, max-size set)" \
-    jq -e '.[0].HostConfig.LogConfig.Type == "local" and (.[0].HostConfig.LogConfig.Config["max-size"] // "") != ""' <<< "$inspect"
+  check "$svc: logs to the journal" jq -e '.[0].HostConfig.LogConfig.Type == "journald"' <<< "$inspect"
   check "$svc: memory limit" jq -e '.[0].HostConfig.Memory > 0' <<< "$inspect"
 done
 check "traefik runs as uid 65532" test "$("${ingress[@]}" exec -T traefik id -u)" = 65532

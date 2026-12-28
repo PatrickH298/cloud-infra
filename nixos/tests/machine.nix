@@ -19,6 +19,8 @@ let
           lib.mapAttrs (_: _: "test") config.sops.secrets
           // {
             heartbeat-url = "http://127.0.0.1:8080/heartbeat";
+            ingest-url = "https://ingest.test:8443";
+            ingest-hosts = "127.0.0.1 ingest.test";
             pushover-e2ee-key = lib.strings.replicate 64 "a";
           }
           // config.test.secrets
@@ -81,6 +83,12 @@ in
       );
     };
 
+    # In the test's own secrets file, like the others.
+    sops.secrets = lib.mkIf config.cloud.monitoring.enable (
+      lib.genAttrs [ "ingest-url" "ingest-hosts" "ingest-password" ] (_: {
+        sopsFile = lib.mkForce config.sops.defaultSopsFile;
+      })
+    );
     sops.defaultSopsFile = lib.mkForce "${secrets}/secrets.yaml";
     # It is checked at evaluation, before the test's file is built.
     sops.validateSopsFiles = false;

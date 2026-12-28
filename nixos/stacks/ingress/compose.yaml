@@ -11,13 +11,12 @@
 name: ingress
 
 x-logging: &logging
-  # Docker's "local" driver rotates and compresses, so container logs (including
-  # Traefik's access log) never grow without bound and the host needs no
-  # logrotate. 10m x 5 files is roughly 100k access log lines per container.
-  driver: local
+  # The VM's journal, which has a limit of its own (modules/docker.nix), so
+  # container logs (including Traefik's access log) never grow without bound.
+  driver: journald
   options:
-    max-size: ${LOG_MAX_SIZE:-10m}
-    max-file: ${LOG_MAX_FILE:-5}
+    tag: "{{.Name}}"
+    labels: com.docker.compose.project,com.docker.compose.service
 
 x-hardening: &hardening
   read_only: true
@@ -93,7 +92,7 @@ services:
       TRAEFIK_CORE_STRICTTLSOPTIONS: "true"
 
       # --- logs --------------------------------------------------------------
-      # Both go to stdout, where Docker rotates them and CrowdSec reads them
+      # Both go to stdout, and so to the VM's journal. CrowdSec reads them
       # through the Docker API (crowdsec/acquis.d/docker.yaml).
       TRAEFIK_LOG_LEVEL: ${LOG_LEVEL:-INFO}
       TRAEFIK_LOG_FORMAT: json
@@ -137,6 +136,12 @@ services:
       TRAEFIK_ENTRYPOINTS_PING_ADDRESS: "127.0.0.1:8082"
       TRAEFIK_PING: "true"
       TRAEFIK_PING_ENTRYPOINT: ping
+
+      # Metrics, for vmagent on the VM (modules/monitoring.nix). On the network
+      # with CrowdSec alone, where no application reaches them.
+      TRAEFIK_ENTRYPOINTS_METRICS_ADDRESS: ${CROWDSEC_NET_TRAEFIK_IPV4:-172.30.254.2}:8083
+      TRAEFIK_METRICS_PROMETHEUS: "true"
+      TRAEFIK_METRICS_PROMETHEUS_ENTRYPOINT: metrics
 
       # --- providers ---------------------------------------------------------
       TRAEFIK_PROVIDERS_DOCKER_ENDPOINT: tcp://socket-proxy-traefik:2375

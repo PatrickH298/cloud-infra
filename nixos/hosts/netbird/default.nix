@@ -9,6 +9,12 @@
   networking.hostName = "netbird";
   sops.defaultSopsFile = ../../secrets/netbird.yaml;
 
+  cloud.monitoring = {
+    enable = true;
+    # At this one address, which only CrowdSec shares (stacks/ingress).
+    scrape.traefik = "172.30.254.2:8083";
+  };
+
   cloud.nightly = {
     # After authentik's and ip-valet's runs.
     startAt = "05:30 America/New_York";

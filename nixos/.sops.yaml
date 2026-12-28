@@ -17,19 +17,19 @@ creation_rules:
           - *patrick
           - *patrick2
           - *ip-valet
-  - path_regex: secrets/authentik\.yaml$
+  - path_regex: secrets/authentik(-monitoring)?\.yaml$
     key_groups:
       - age:
           - *patrick
           - *patrick2
           - *authentik
-  - path_regex: secrets/netbird(-server)?\.yaml$
+  - path_regex: secrets/netbird(-server|-monitoring)?\.yaml$
     key_groups:
       - age:
           - *patrick
           - *patrick2
           - *netbird
-  - path_regex: secrets/netbird-relay\.yaml$
+  - path_regex: secrets/netbird-relay(-monitoring)?\.yaml$
     key_groups:
       - age:
           - *patrick

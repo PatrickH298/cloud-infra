@@ -19,12 +19,12 @@
 name: authentik
 
 x-logging: &logging
-  # Docker's "local" driver rotates and compresses, as in the ingress stack.
-  # CrowdSec can still read these logs through the Docker API.
-  driver: local
+  # The VM's journal, as in the ingress stack. CrowdSec can still read these
+  # logs through the Docker API.
+  driver: journald
   options:
-    max-size: 10m
-    max-file: "5"
+    tag: "{{.Name}}"
+    labels: com.docker.compose.project,com.docker.compose.service
 
 x-secrets: &secrets
   # Read by Compose when it creates the containers. Written from the VM's

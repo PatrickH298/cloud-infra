@@ -96,7 +96,7 @@ services:
   # healthcheck (the image's) asks /readyz, which needs the database too.
   # No route out: every network it is on is internal.
   api:
-    image: ghcr.io/patrickh298/ip-valet-api:main@sha256:13dd569002e91768a6ef7ee3bf83bd6b03971ef98eab11d94aa26761145bef04
+    image: ghcr.io/patrickh298/ip-valet-api:main@sha256:f913571b799fc0dfa870b6b57a423508c0d919714c5823804fab19ccac3b8975
     <<: *hardening
     depends_on:
       postgres:
@@ -148,7 +148,7 @@ services:
   # they answer only with a token the signed-in page issued. Its healthcheck
   # (the image's) asks /healthz; it starts once the API is healthy.
   sso-web:
-    image: ghcr.io/patrickh298/ip-valet-sso-web:main@sha256:067b7d3e93d4e5938218261340eac0603ec7e66723d19cf7e4bfe8d6d6c1d240
+    image: ghcr.io/patrickh298/ip-valet-sso-web:main@sha256:718fab9ba3407c29a837bb5229807d3a19d6f7c0e098e453a09ab586390a2609
     <<: *hardening
     depends_on:
       api:

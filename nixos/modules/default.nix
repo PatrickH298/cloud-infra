@@ -6,6 +6,8 @@
     ./base.nix
     ./deploy.nix
     ./docker.nix
+    ./monitoring.nix
+    ./netbird.nix
     ./nightly.nix
     ./secrets.nix
     ./stacks.nix

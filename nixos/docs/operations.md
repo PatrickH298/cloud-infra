@@ -41,8 +41,9 @@ checks, and many more, in CI.
 
 ## Logs
 
-Every container logs to stdout, kept by Docker's `local` driver: rotated at 10 MB,
-5 files kept, compressed. Traefik's access log is JSON, one line per request,
+Every container logs to stdout, and so to the VM's journal, 2 GB at most
+(`journalctl CONTAINER_NAME=ingress-traefik-1`). They also go to Grafana on Nexus
+([Logs and metrics](../README.md#logs-and-metrics)). Traefik's access log is JSON, one line per request,
 alongside its own log:
 
 ```bash

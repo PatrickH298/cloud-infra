@@ -9,6 +9,12 @@
   networking.hostName = "authentik";
   sops.defaultSopsFile = ../../secrets/authentik.yaml;
 
+  cloud.monitoring = {
+    enable = true;
+    # At this one address, which only CrowdSec shares (stacks/ingress).
+    scrape.traefik = "172.30.254.2:8083";
+  };
+
   cloud.nightly = {
     # Before the other VMs' run: ip-valet signs people in through authentik,
     # so authentik is up again before ip-valet's stacks start.

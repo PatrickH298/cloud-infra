@@ -58,6 +58,8 @@ netbird-relay, is at OVH, and has no data disk, no stacks and no backup
 - **Alerts** (`modules/alerts.nix`): a Pushover, end-to-end encrypted, when a
   stack, the nightly run, Docker or comin fails. healthchecks.io notices a VM
   that is down.
+- **Logs and metrics** (`modules/monitoring.nix`) go to Nexus
+  ([below](#logs-and-metrics)), but for ip-valet's, which shuts down in January 2027.
 - **State** is on the data disk, `/srv`, alone. The system disk can be thrown
   away.
 
@@ -120,7 +122,59 @@ git config diff.sops.textconv "nix shell nixpkgs#sops -c sops decrypt"
 | `authentik-env` | authentik's, as the lines of one file ([its README](stacks/authentik/README.md#secrets)) |
 | `netbird-*` | NetBird's, in a file of their own, `secrets/netbird-server.yaml` ([its README](stacks/netbird/README.md#secrets)) |
 | `netbird-relay-auth-secret` | What the relay knows NetBird's devices by, shared with NetBird's server: `secrets/netbird-relay-auth.yaml`, which both VMs can read |
+| `ingest-url`, `ingest-hosts`, `ingest-password` | Where the VM sends its logs and metrics, and its password there, in a file of their own, `secrets/<vm>-monitoring.yaml` ([Logs and metrics](#logs-and-metrics)) |
 | `ipvalet-*` | ip-valet's ([its README](stacks/ip-valet/README.md#secrets)) |
+
+## Logs and metrics
+
+authentik, netbird and netbird-relay send their journal, their containers' lines
+included, and their metrics to Nexus, which keeps them and shows them in Grafana,
+where each is under **Host**
+([`modules/monitoring.nix`](modules/monitoring.nix)). Nexus's repository says how
+long it keeps them and who can read them.
+
+They go over NetBird, encrypted, with a password for each VM that can add and not
+read. Nothing comes in that way: the VM drops whatever NetBird brings it but
+answers, whatever the policies say ([`modules/netbird.nix`](modules/netbird.nix)).
+
+A VM needs none of this. While Nexus does not answer, what waits is kept on the
+VM's disk, up to 1 GB each for logs and metrics, and sent later. The journal stays
+on the VM too, 2 GB at most with Docker, so `journalctl` and `docker logs` work as
+ever.
+
+**Joining NetBird,** once for each VM, and again after a rebuild or a reinstall: the
+membership is in `/var/lib/netbird`, on the system disk. In NetBird's dashboard:
+
+1. **Settings → Setup Keys → Create Key:** good for a day, for as many uses as there
+   are VMs to join, with the auto-assigned group `cloud` (type the name to make
+   it). After a rebuild, delete the VM's old entry under **Peers** first.
+2. Give each VM the key. The command asks for it, so it stays out of the shell's
+   history:
+
+   ```bash
+   ssh -t admin@auth.holderhub.net 'read -rsp "Key: " key && echo && sudo NB_SETUP_KEY="$key" netbird up'
+   ```
+
+   ```bash
+   ssh -t admin@netbird.holderhub.net 'read -rsp "Key: " key && echo && sudo NB_SETUP_KEY="$key" netbird up'
+   ```
+
+   ```bash
+   ssh -t admin@netbird-relay.holderhub.net 'read -rsp "Key: " key && echo && sudo NB_SETUP_KEY="$key" netbird up'
+   ```
+
+3. **Access Control → Policies:** TCP 443 from `cloud` to `nexus`, in that direction
+   alone. Nexus's README has the line its description needs, which opens the one
+   service that takes them in.
+
+To see whether they arrive, on a VM. It prints nothing once they do:
+
+```bash
+sudo journalctl -u vlagent -u vmagent --since -10min | grep -iE 'warn|error'
+```
+
+To change a VM's password: `secrets/<vm>-monitoring.yaml` here, and the same one in
+Nexus's repository.
 
 ## A new VM
 
@@ -347,6 +401,8 @@ Afterwards:
 
 - The VM has a new SSH host key: `ssh-keygen -R auth.holderhub.net`.
 - `systemctl --failed` on the VM lists nothing.
+- It is no longer in NetBird: [join it again](#logs-and-metrics), if it sends logs
+  and metrics.
 - Its IPv6 address is new too (`ip -6 address`). If the VM's Cloudflare token is
   limited to its addresses, give it the new one, or Traefik cannot renew its
   certificate.

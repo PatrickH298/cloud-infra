@@ -16,7 +16,7 @@ x-logging: &logging
 services:
   # Management, signal and the sign-in service (Dex), in one process.
   server:
-    image: netbirdio/netbird-server:0.86.0@sha256:b79f759fa7043cd7e8397468299e68413a04b6f784096a290d35cc08e63bdb14
+    image: netbirdio/netbird-server:0.86.1@sha256:f120af4a588bd4e7eb7531af9a92c510b8e98f18eda168bbf3d01e2818186479
     # A uid of its own: /srv/netbird belongs to it (hosts/netbird/stacks.nix).
     user: "1502:1502"
     read_only: true
